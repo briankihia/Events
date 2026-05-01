@@ -1,0 +1,89 @@
+import { useState } from "react";
+import { THEME, CSS } from "../../constants/theme";
+import { EventCard } from "./EventCard";
+import { PurchaseModal } from "./PurchaseModal";
+import { EVENTS, CATEGORIES } from "../../data/mockData";
+
+export function MarketplaceDashboard() {
+  const [filter, setFilter] = useState("All");
+  const [selectedEvent, setSelectedEvent] = useState(null);
+
+  const filteredEvents = filter === "All" 
+    ? EVENTS 
+    : EVENTS.filter(e => e.category === filter);
+
+  return (
+    <div style={{ display: "flex", flexDirection: "column", gap: 32 }}>
+      {/* Hero Section */}
+      <div style={{ 
+        padding: "40px 0", 
+        borderBottom: `1px solid ${THEME.glassBorder}`,
+        display: "flex",
+        flexDirection: "column",
+        gap: 16
+      }}>
+        <div style={{ 
+          fontSize: 48, 
+          fontWeight: 800, 
+          color: THEME.textPrimary, 
+          ...CSS.display, 
+          letterSpacing: "-0.04em",
+          lineHeight: 1
+        }}>
+          Secure the <span style={{ color: THEME.emerald }}>Future</span> of Live Events.
+        </div>
+        <div style={{ fontSize: 16, color: THEME.textSecondary, maxWidth: 500, lineHeight: 1.6 }}>
+          Nexus Secure Protocol ensures every ticket is bound to your device. 
+          Zero fraud. Zero scalping. Just pure experience.
+        </div>
+      </div>
+
+      {/* Categories & Filter */}
+      <div style={{ display: "flex", alignItems: "center", gap: 8, overflowX: "auto", paddingBottom: 8 }}>
+        {CATEGORIES.map(c => (
+          <button
+            key={c}
+            onClick={() => setFilter(c)}
+            style={{
+              padding: "8px 16px",
+              borderRadius: 20,
+              background: filter === c ? THEME.emeraldBg : THEME.glass,
+              border: `1px solid ${filter === c ? THEME.emeraldBorder : THEME.glassBorder}`,
+              color: filter === c ? THEME.emerald : THEME.textSecondary,
+              fontSize: 12,
+              fontWeight: 600,
+              cursor: "pointer",
+              whiteSpace: "nowrap",
+              transition: "all 0.2s"
+            }}
+          >
+            {c}
+          </button>
+        ))}
+      </div>
+
+      {/* Event Grid */}
+      <div style={{ 
+        display: "grid", 
+        gridTemplateColumns: "repeat(auto-fill, minmax(300px, 1fr))", 
+        gap: 24 
+      }}>
+        {filteredEvents.map(event => (
+          <EventCard 
+            key={event.id} 
+            event={event} 
+            onBuy={(ev) => setSelectedEvent(ev)} 
+          />
+        ))}
+      </div>
+
+      {/* Purchase Modal */}
+      {selectedEvent && (
+        <PurchaseModal 
+          event={selectedEvent} 
+          onClose={() => setSelectedEvent(null)} 
+        />
+      )}
+    </div>
+  );
+}

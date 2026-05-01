@@ -1,0 +1,73 @@
+from fastapi import APIRouter, Depends, HTTPException
+from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy import select
+from typing import List
+from ..database import get_db
+from ..models import User, Ticket, KYCRequest, UserRole, TicketStatus
+from ..schemas import KYCRequestResponse, KYCRequestCreate
+from .auth import get_current_user
+
+router = APIRouter()
+
+async def check_agent(user: User = Depends(get_current_user)):
+    if user.role != UserRole.AGENT:
+        raise HTTPException(status_code=403, detail="Only agents can access this area")
+    return user
+
+@router.get("/queue", response_model=List[KYCRequestResponse])
+async def get_verification_queue(
+    db: AsyncSession = Depends(get_db),
+    current_agent: User = Depends(check_agent)
+):
+    result = await db.execute(select(KYCRequest).where(KYCRequest.status == "pending"))
+    return result.scalars().all()
+
+@router.post("/verify/{request_id}")
+async def verify_request(
+    request_id: int,
+    approve: bool,
+    notes: str,
+    db: AsyncSession = Depends(get_db),
+    current_agent: User = Depends(check_agent)
+):
+    result = await db.execute(select(KYCRequest).where(KYCRequest.id == request_id))
+    kyc_req = result.scalar_one_or_none()
+    
+    if not kyc_req:
+        raise HTTPException(status_code=404, detail="KYC request not found")
+    
+    kyc_req.status = "approved" if approve else "rejected"
+    kyc_req.agent_notes = notes
+    
+    # If approved and it was for an override or verification
+    if approve and kyc_req.ticket_id:
+        ticket_result = await db.execute(select(Ticket).where(Ticket.id == kyc_req.ticket_id))
+        ticket = ticket_result.scalar_one_or_none()
+        if ticket:
+            # For example, reset transfer count or allow one more
+            ticket.transfer_count = 0 
+            ticket.status = TicketStatus.UNASSIGNED
+            
+    await db.commit()
+    return {"message": f"Request {kyc_req.status} successfully"}
+
+@router.post("/override/{ticket_id}")
+async def agent_override(
+    ticket_id: int,
+    db: AsyncSession = Depends(get_db),
+    current_agent: User = Depends(check_agent)
+):
+    # Emergency tool to unlock a ticket (e.g., broken device)
+    result = await db.execute(select(Ticket).where(Ticket.id == ticket_id))
+    ticket = result.scalar_one_or_none()
+    
+    if not ticket:
+        raise HTTPException(status_code=404, detail="Ticket not found")
+    
+    ticket.status = TicketStatus.UNASSIGNED
+    ticket.device_uuid = None
+    ticket.biometric_hash = None
+    ticket.transfer_count = 0
+    
+    await db.commit()
+    return {"message": "Manual override complete. Ticket reset to UNASSIGNED state."}

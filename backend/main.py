@@ -1,0 +1,36 @@
+from fastapi import FastAPI, Depends, HTTPException
+from fastapi.middleware.cors import CORSMiddleware
+from .database import engine, Base, get_db
+from .routers import auth, organizer, marketplace, tickets, agent
+import uvicorn
+
+app = FastAPI(title="Nexus-Secure API", version="1.0.0")
+
+# CORS configuration
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=["*"], # In production, specify frontend URL
+    allow_credentials=True,
+    allow_methods=["*"],
+    allow_headers=["*"],
+)
+
+@app.on_event("startup")
+async def startup():
+    # Create tables
+    async with engine.begin() as conn:
+        await conn.run_sync(Base.metadata.create_all)
+
+@app.get("/")
+async def root():
+    return {"message": "Welcome to Nexus-Secure Backend API", "status": "online"}
+
+# Include Routers
+app.include_router(auth.router, prefix="/api/auth", tags=["Authentication"])
+app.include_router(organizer.router, prefix="/api/organizer", tags=["Organizer"])
+app.include_router(marketplace.router, prefix="/api/marketplace", tags=["Marketplace"])
+app.include_router(tickets.router, prefix="/api/tickets", tags=["Tickets"])
+app.include_router(agent.router, prefix="/api/agent", tags=["Agent"])
+
+if __name__ == "__main__":
+    uvicorn.run("backend.main:app", host="0.0.0.0", port=8000, reload=True)

@@ -1,0 +1,104 @@
+from pydantic import BaseModel, EmailStr, Field
+from datetime import datetime
+from typing import List, Optional
+from .models import UserRole, TicketStatus
+
+# User Schemas
+class UserBase(BaseModel):
+    email: EmailStr
+    full_name: Optional[str] = None
+    role: UserRole = UserRole.BUYER
+
+class UserCreate(UserBase):
+    password: str
+
+class UserResponse(UserBase):
+    id: int
+    is_active: bool
+    is_verified: bool
+
+    class Config:
+        from_attributes = True
+
+# Event Schemas
+class TicketTierBase(BaseModel):
+    name: str
+    price: float
+    capacity: int
+
+class TicketTierCreate(TicketTierBase):
+    pass
+
+class TicketTierResponse(TicketTierBase):
+    id: int
+    sold_count: int
+
+    class Config:
+        from_attributes = True
+
+class EventBase(BaseModel):
+    title: str
+    description: str
+    media_url: Optional[str] = None
+    date: datetime
+    venue: str
+    category: str
+    security_policy_accepted: bool
+
+class EventCreate(EventBase):
+    tiers: List[TicketTierCreate]
+
+class EventResponse(EventBase):
+    id: int
+    organizer_id: int
+    tiers: List[TicketTierResponse]
+
+    class Config:
+        from_attributes = True
+
+# Ticket Schemas
+class TicketResponse(BaseModel):
+    id: int
+    event_id: int
+    tier_id: int
+    status: TicketStatus
+    purchase_date: datetime
+    device_uuid: Optional[str] = None
+    transfer_count: int
+    event: Optional[EventResponse] = None
+
+    class Config:
+        from_attributes = True
+
+class TicketBind(BaseModel):
+    device_uuid: str
+    biometric_hash: str
+
+class TicketTransfer(BaseModel):
+    recipient_email: EmailStr
+
+# KYC Schemas
+class KYCRequestCreate(BaseModel):
+    id_image_url: str
+    reason: str
+    ticket_id: Optional[int] = None
+
+class KYCRequestResponse(BaseModel):
+    id: int
+    user_id: int
+    status: str
+    reason: str
+    created_at: datetime
+    agent_notes: Optional[str] = None
+
+    class Config:
+        from_attributes = True
+
+# Token Schemas
+class Token(BaseModel):
+    access_token: str
+    token_type: str
+
+class TokenData(BaseModel):
+    email: Optional[str] = None
+    role: Optional[str] = None

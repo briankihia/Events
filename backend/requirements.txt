@@ -1,0 +1,12 @@
+fastapi
+uvicorn[standard]
+sqlalchemy
+aiosqlite
+pydantic-settings
+python-multipart
+python-jose[cryptography]
+passlib[bcrypt]
+cryptography
+python-dotenv
+pyotp
+qrcode[pil]

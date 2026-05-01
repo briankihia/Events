@@ -1,0 +1,120 @@
+from fastapi import APIRouter, Depends, HTTPException
+from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy import select
+from typing import List
+import pyotp
+import hashlib
+from ..database import get_db
+from ..models import Ticket, User, TicketStatus, UserRole
+from ..schemas import TicketResponse, TicketBind, TicketTransfer
+from .auth import get_current_user
+
+router = APIRouter()
+
+@router.get("/my-tickets", response_model=List[TicketResponse])
+async def get_my_tickets(
+    db: AsyncSession = Depends(get_db),
+    current_user: User = Depends(get_current_user)
+):
+    result = await db.execute(select(Ticket).where(Ticket.owner_id == current_user.id))
+    return result.scalars().all()
+
+@router.post("/{ticket_id}/bind", response_model=TicketResponse)
+async def bind_ticket(
+    ticket_id: int,
+    bind_data: TicketBind,
+    db: AsyncSession = Depends(get_db),
+    current_user: User = Depends(get_current_user)
+):
+    result = await db.execute(select(Ticket).where(Ticket.id == ticket_id, Ticket.owner_id == current_user.id))
+    ticket = result.scalar_one_or_none()
+    
+    if not ticket:
+        raise HTTPException(status_code=404, detail="Ticket not found")
+    
+    if ticket.status != TicketStatus.UNASSIGNED:
+        raise HTTPException(status_code=400, detail="Ticket already bound or used")
+    
+    ticket.device_uuid = bind_data.device_uuid
+    ticket.biometric_hash = bind_data.biometric_hash
+    ticket.status = TicketStatus.BOUND
+    
+    # Generate a unique TOTP secret for this ticket
+    ticket.totp_secret = pyotp.random_base32()
+    
+    await db.commit()
+    await db.refresh(ticket)
+    return ticket
+
+@router.post("/{ticket_id}/generate-qr")
+async def generate_qr(
+    ticket_id: int,
+    biometric_success: bool,
+    device_uuid: str,
+    db: AsyncSession = Depends(get_db),
+    current_user: User = Depends(get_current_user)
+):
+    # Verify ticket ownership and state
+    result = await db.execute(select(Ticket).where(Ticket.id == ticket_id, Ticket.owner_id == current_user.id))
+    ticket = result.scalar_one_or_none()
+    
+    if not ticket:
+        raise HTTPException(status_code=404, detail="Ticket not found")
+    
+    if ticket.status != TicketStatus.BOUND:
+        raise HTTPException(status_code=400, detail="Ticket must be bound to generate QR")
+    
+    # Verify Device UUID
+    if ticket.device_uuid != device_uuid:
+        raise HTTPException(status_code=403, detail="Invalid device for this ticket")
+    
+    # Verify Biometric Success (Simulated - in real app, client sends signed proof)
+    if not biometric_success:
+        raise HTTPException(status_code=403, detail="Biometric authentication failed")
+    
+    # Generate TOTP code
+    totp = pyotp.TOTP(ticket.totp_secret)
+    current_code = totp.now()
+    
+    return {
+        "qr_code_data": f"NEXUS-{ticket_id}-{current_code}",
+        "expires_in": 30 # seconds
+    }
+
+@router.post("/{ticket_id}/transfer")
+async def transfer_ticket(
+    ticket_id: int,
+    transfer_data: TicketTransfer,
+    db: AsyncSession = Depends(get_db),
+    current_user: User = Depends(get_current_user)
+):
+    result = await db.execute(select(Ticket).where(Ticket.id == ticket_id, Ticket.owner_id == current_user.id))
+    ticket = result.scalar_one_or_none()
+    
+    if not ticket:
+        raise HTTPException(status_code=404, detail="Ticket not found")
+    
+    # Logic: Max 2 transfers allowed before agent intervention
+    if ticket.transfer_count >= 2:
+        raise HTTPException(
+            status_code=403, 
+            detail="Transfer limit reached. Please contact an agent for manual verification."
+        )
+    
+    # Find recipient
+    recip_result = await db.execute(select(User).where(User.email == transfer_data.recipient_email))
+    recipient = recip_result.scalar_one_or_none()
+    
+    if not recipient:
+        raise HTTPException(status_code=404, detail="Recipient user not found")
+    
+    # Transfer ownership
+    ticket.owner_id = recipient.id
+    ticket.transfer_count += 1
+    ticket.status = TicketStatus.UNASSIGNED # New owner must re-bind
+    ticket.device_uuid = None
+    ticket.biometric_hash = None
+    ticket.totp_secret = None
+    
+    await db.commit()
+    return {"message": "Ticket transferred successfully", "new_transfer_count": ticket.transfer_count}

@@ -1,0 +1,57 @@
+from fastapi import APIRouter, Depends, HTTPException
+from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy import select
+from typing import List, Optional
+from ..database import get_db
+from ..models import Event, TicketTier, Ticket, User, TicketStatus
+from ..schemas import EventResponse, TicketResponse
+from .auth import get_current_user
+
+router = APIRouter()
+
+@router.get("/events", response_model=List[EventResponse])
+async def list_events(category: Optional[str] = None, db: AsyncSession = Depends(get_db)):
+    query = select(Event)
+    if category:
+        query = query.where(Event.category == category)
+    result = await db.execute(query)
+    return result.scalars().all()
+
+@router.get("/events/{event_id}", response_model=EventResponse)
+async def get_event(event_id: int, db: AsyncSession = Depends(get_db)):
+    result = await db.execute(select(Event).where(Event.id == event_id))
+    event = result.scalar_one_or_none()
+    if not event:
+        raise HTTPException(status_code=404, detail="Event not found")
+    return event
+
+@router.post("/purchase/{tier_id}", response_model=TicketResponse)
+async def purchase_ticket(
+    tier_id: int, 
+    db: AsyncSession = Depends(get_db),
+    current_user: User = Depends(get_current_user)
+):
+    # Check tier availability
+    result = await db.execute(select(TicketTier).where(TicketTier.id == tier_id))
+    tier = result.scalar_one_or_none()
+    if not tier:
+        raise HTTPException(status_code=404, detail="Ticket tier not found")
+    
+    if tier.sold_count >= tier.capacity:
+        raise HTTPException(status_code=400, detail="Ticket tier sold out")
+    
+    # Create ticket
+    new_ticket = Ticket(
+        event_id=tier.event_id,
+        tier_id=tier.id,
+        owner_id=current_user.id,
+        status=TicketStatus.UNASSIGNED
+    )
+    
+    # Update sold count
+    tier.sold_count += 1
+    
+    db.add(new_ticket)
+    await db.commit()
+    await db.refresh(new_ticket)
+    return new_ticket
