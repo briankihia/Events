@@ -1,9 +1,11 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { THEME, CSS } from "../../constants/theme";
 import { Button } from "../common/Button";
 import { Input } from "../common/Input";
 import { SectionLabel } from "../common/SectionLabel";
 import { Divider } from "../common/Divider";
+import api from "../../utils/api";
+import { useAuth } from "../../context/AuthContext";
 
 export function PurchaseModal({ event, onClose }) {
   const [step, setStep] = useState(0); // 0=select 1=checkout 2=binding 3=done
@@ -11,21 +13,59 @@ export function PurchaseModal({ event, onClose }) {
   const [qty, setQty] = useState(1);
   const [bindingProgress, setBindingProgress] = useState(0);
   const [bindingDone, setBindingDone] = useState(false);
+  const [isLoading, setIsLoading] = useState(false);
+  const [error, setError] = useState("");
+  const [purchasedTicket, setPurchasedTicket] = useState(null);
 
-  const tiers = [
-    { name: "General Admission", price: event.price, available: 340 },
-    { name: "VIP Experience", price: event.price * 2.5, available: 48 },
-    { name: "Early Bird", price: Math.round(event.price * 0.7), available: 0 },
-  ];
+  const { user } = useAuth();
 
-  const startBinding = () => {
+  const handlePurchase = async () => {
+    if (!user) {
+      setError("Please sign in to purchase tickets.");
+      return;
+    }
+
+    setIsLoading(true);
+    setError("");
+    try {
+      // For simplicity, we purchase one by one in this UI loop if qty > 1, 
+      // but usually the backend should handle bulk. Here we just do the first one to show the flow.
+      const response = await api.post(`/marketplace/purchase/${selectedTier.id}`);
+      setPurchasedTicket(response.data);
+      startBinding(response.data.id);
+    } catch (err) {
+      setError(err.response?.data?.detail || "Purchase failed. Please try again.");
+      setIsLoading(false);
+    }
+  };
+
+  const startBinding = async (ticketId) => {
     setStep(2);
     let p = 0;
-    const t = setInterval(() => {
-      p += 2;
-      setBindingProgress(Math.min(100, p));
-      if (p >= 100) { clearInterval(t); setBindingDone(true); }
-    }, 40);
+    const interval = setInterval(() => {
+      p += 5;
+      setBindingProgress(Math.min(95, p));
+    }, 100);
+
+    try {
+      // Mock hardware binding data
+      const deviceUuid = btoa(navigator.userAgent).slice(0, 16);
+      const biometricHash = "SHA256-" + Math.random().toString(36).slice(2);
+
+      await api.post(`/tickets/${ticketId}/bind`, {
+        device_uuid: deviceUuid,
+        biometric_hash: biometricHash
+      });
+
+      clearInterval(interval);
+      setBindingProgress(100);
+      setBindingDone(true);
+    } catch (err) {
+      clearInterval(interval);
+      setError("Device binding failed. You can retry from your dashboard.");
+    } finally {
+      setIsLoading(false);
+    }
   };
 
   const steps = ["Select Tier", "Checkout", "Device Binding", "Done"];
@@ -49,7 +89,7 @@ export function PurchaseModal({ event, onClose }) {
           display: "flex", alignItems: "center", justifyContent: "space-between",
         }}>
           <div>
-            <div style={{ fontSize: 15, fontWeight: 700, color: THEME.textPrimary }}>{event.name}</div>
+            <div style={{ fontSize: 15, fontWeight: 700, color: THEME.textPrimary }}>{event.title}</div>
             <div style={{ display: "flex", gap: 6, marginTop: 5 }}>
               {steps.map((s, i) => (
                 <div key={i} style={{ display: "flex", alignItems: "center", gap: 4 }}>
@@ -73,29 +113,35 @@ export function PurchaseModal({ event, onClose }) {
         </div>
 
         <div style={{ padding: "20px", display: "flex", flexDirection: "column", gap: 16 }}>
+          {error && (
+            <div style={{ padding: 12, background: "rgba(239, 68, 68, 0.1)", border: "1px solid rgba(239, 68, 68, 0.2)", borderRadius: 8, color: "#ef4444", fontSize: 12 }}>
+              {error}
+            </div>
+          )}
+
           {step === 0 && (
             <>
               <SectionLabel>Choose Your Tier</SectionLabel>
-              {tiers.map((tier, i) => (
-                <div key={i} onClick={tier.available > 0 ? () => setSelectedTier(tier) : undefined}
+              {event.tiers.map((tier, i) => (
+                <div key={i} onClick={tier.sold_count < tier.capacity ? () => setSelectedTier(tier) : undefined}
                   style={{
-                    ...CSS.glassPanel, padding: "14px 16px", cursor: tier.available > 0 ? "pointer" : "not-allowed",
-                    borderColor: selectedTier?.name === tier.name ? event.accentColor : THEME.glassBorder,
-                    background: selectedTier?.name === tier.name ? `${event.accentColor}10` : THEME.glass,
-                    opacity: tier.available === 0 ? 0.5 : 1, transition: "all 0.15s",
+                    ...CSS.glassPanel, padding: "14px 16px", cursor: tier.sold_count < tier.capacity ? "pointer" : "not-allowed",
+                    borderColor: selectedTier?.id === tier.id ? THEME.emerald : THEME.glassBorder,
+                    background: selectedTier?.id === tier.id ? "rgba(16, 185, 129, 0.05)" : THEME.glass,
+                    opacity: tier.sold_count >= tier.capacity ? 0.5 : 1, transition: "all 0.15s",
                     display: "flex", alignItems: "center", gap: 12,
                   }}>
                   <div style={{
                     width: 20, height: 20, borderRadius: "50%", flexShrink: 0,
-                    background: selectedTier?.name === tier.name ? event.accentColor : "transparent",
-                    border: `1.5px solid ${selectedTier?.name === tier.name ? event.accentColor : THEME.glassBorder}`,
+                    background: selectedTier?.id === tier.id ? THEME.emerald : "transparent",
+                    border: `1.5px solid ${selectedTier?.id === tier.id ? THEME.emerald : THEME.glassBorder}`,
                     display: "flex", alignItems: "center", justifyContent: "center",
                     fontSize: 10, color: "#fff",
-                  }}>{selectedTier?.name === tier.name && "✓"}</div>
+                  }}>{selectedTier?.id === tier.id && "✓"}</div>
                   <div style={{ flex: 1 }}>
                     <div style={{ fontSize: 13, fontWeight: 500, color: THEME.textPrimary }}>{tier.name}</div>
                     <div style={{ fontSize: 10, color: THEME.textMuted, marginTop: 2 }}>
-                      {tier.available === 0 ? "Sold out" : `${tier.available} available`}
+                      {tier.sold_count >= tier.capacity ? "Sold out" : `${tier.capacity - tier.sold_count} available`}
                     </div>
                   </div>
                   <div style={{ fontSize: 14, fontWeight: 600, color: THEME.textPrimary, ...CSS.mono }}>
@@ -103,16 +149,6 @@ export function PurchaseModal({ event, onClose }) {
                   </div>
                 </div>
               ))}
-              {selectedTier && (
-                <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
-                  <span style={{ fontSize: 12, color: THEME.textSecondary }}>Quantity</span>
-                  <div style={{ display: "flex", gap: 6, alignItems: "center" }}>
-                    <Button variant="ghost" onClick={() => setQty(q => Math.max(1, q - 1))} style={{ padding: "5px 12px" }}>−</Button>
-                    <span style={{ fontSize: 14, fontWeight: 600, color: THEME.textPrimary, ...CSS.mono, minWidth: 24, textAlign: "center" }}>{qty}</span>
-                    <Button variant="ghost" onClick={() => setQty(q => Math.min(5, q + 1))} style={{ padding: "5px 12px" }}>+</Button>
-                  </div>
-                </div>
-              )}
               <Button variant="solid" onClick={() => setStep(1)} disabled={!selectedTier} full>
                 Continue to Checkout →
               </Button>
@@ -147,13 +183,8 @@ export function PurchaseModal({ event, onClose }) {
               }}>
                 ⚡ After payment, you will be prompted to <strong>register this device</strong> as your ticket key. This is a one-time, 15-second process.
               </div>
-              <Input label="Card Number" placeholder="•••• •••• •••• ••••" value="" onChange={() => { }} mono />
-              <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 10 }}>
-                <Input label="Expiry" placeholder="MM / YY" value="" onChange={() => { }} mono />
-                <Input label="CVV" placeholder="•••" value="" onChange={() => { }} mono />
-              </div>
-              <Button variant="solid" onClick={startBinding} full style={{ fontSize: 14, padding: "14px" }}>
-                Pay & Bind Device →
+              <Button variant="solid" onClick={handlePurchase} disabled={isLoading} full style={{ fontSize: 14, padding: "14px" }}>
+                {isLoading ? "Processing..." : "Pay & Bind Device →"}
               </Button>
             </>
           )}
@@ -184,7 +215,7 @@ export function PurchaseModal({ event, onClose }) {
                   height: "100%", borderRadius: 2,
                   width: `${bindingProgress}%`,
                   background: bindingProgress < 100 ? THEME.gold : THEME.emerald,
-                  transition: "width 0.04s linear, background 0.3s",
+                  transition: "width 0.1s linear, background 0.3s",
                 }} />
               </div>
               <div style={{ fontSize: 11, color: THEME.textMuted, ...CSS.mono }}>
@@ -204,7 +235,7 @@ export function PurchaseModal({ event, onClose }) {
               <div style={{ textAlign: "center" }}>
                 <div style={{ fontSize: 18, fontWeight: 700, color: THEME.textPrimary, ...CSS.display }}>You're In!</div>
                 <div style={{ fontSize: 12, color: THEME.textSecondary, marginTop: 6, lineHeight: 1.7 }}>
-                  Your {qty} ticket{qty > 1 ? "s" : ""} for <strong>{event.name}</strong> are now bound to this device.
+                  Your ticket for <strong>{event.title}</strong> is now bound to this device.
                   QR codes will unlock on the day of the event after biometric authentication.
                 </div>
               </div>
@@ -213,7 +244,7 @@ export function PurchaseModal({ event, onClose }) {
                 borderColor: THEME.emeraldBorder, background: THEME.emeraldBg,
               }}>
                 {[
-                  ["Ticket ID", `TKT-NX-${Math.random().toString(36).slice(2, 7).toUpperCase()}`],
+                  ["Ticket ID", `TKT-NX-${purchasedTicket?.id}`],
                   ["Device Bound", "This device (current)"],
                   ["Entry Method", "Biometric + TOTP QR"],
                   ["Transfers Remaining", "2 of 2"],
@@ -224,7 +255,7 @@ export function PurchaseModal({ event, onClose }) {
                   </div>
                 ))}
               </div>
-              <Button variant="solid" onClick={onClose} full>Go to My Tickets →</Button>
+              <Button variant="solid" onClick={onClose} full>Close</Button>
             </div>
           )}
         </div>

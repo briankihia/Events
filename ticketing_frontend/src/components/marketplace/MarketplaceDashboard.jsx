@@ -1,16 +1,35 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { THEME, CSS } from "../../constants/theme";
 import { EventCard } from "./EventCard";
 import { PurchaseModal } from "./PurchaseModal";
-import { EVENTS, CATEGORIES } from "../../data/mockData";
+import api from "../../utils/api";
+
+const CATEGORIES = ["All", "Concerts", "Tech", "Sports", "Arts"];
 
 export function MarketplaceDashboard() {
   const [filter, setFilter] = useState("All");
   const [selectedEvent, setSelectedEvent] = useState(null);
+  const [events, setEvents] = useState([]);
+  const [isLoading, setIsLoading] = useState(true);
+  const [error, setError] = useState(null);
 
-  const filteredEvents = filter === "All" 
-    ? EVENTS 
-    : EVENTS.filter(e => e.category === filter);
+  useEffect(() => {
+    const fetchEvents = async () => {
+      setIsLoading(true);
+      try {
+        const categoryParam = filter === "All" ? "" : `?category=${filter}`;
+        const response = await api.get(`/marketplace/events${categoryParam}`);
+        setEvents(response.data);
+      } catch (err) {
+        setError("Failed to load events. Please try again later.");
+        console.error(err);
+      } finally {
+        setIsLoading(false);
+      }
+    };
+
+    fetchEvents();
+  }, [filter]);
 
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: 32 }}>
@@ -63,19 +82,31 @@ export function MarketplaceDashboard() {
       </div>
 
       {/* Event Grid */}
-      <div style={{ 
-        display: "grid", 
-        gridTemplateColumns: "repeat(auto-fill, minmax(300px, 1fr))", 
-        gap: 24 
-      }}>
-        {filteredEvents.map(event => (
-          <EventCard 
-            key={event.id} 
-            event={event} 
-            onBuy={(ev) => setSelectedEvent(ev)} 
-          />
-        ))}
-      </div>
+      {isLoading ? (
+        <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(300px, 1fr))", gap: 24 }}>
+          {[1, 2, 3].map(i => (
+            <div key={i} style={{ height: 400, background: THEME.surface, borderRadius: 24, animation: "pulse 1.5s infinite" }} />
+          ))}
+        </div>
+      ) : error ? (
+        <div style={{ padding: 40, textAlign: "center", color: "#ef4444" }}>{error}</div>
+      ) : events.length === 0 ? (
+        <div style={{ padding: 40, textAlign: "center", color: THEME.textMuted }}>No events found in this category.</div>
+      ) : (
+        <div style={{ 
+          display: "grid", 
+          gridTemplateColumns: "repeat(auto-fill, minmax(300px, 1fr))", 
+          gap: 24 
+        }}>
+          {events.map(event => (
+            <EventCard 
+              key={event.id} 
+              event={event} 
+              onBuy={(ev) => setSelectedEvent(ev)} 
+            />
+          ))}
+        </div>
+      )}
 
       {/* Purchase Modal */}
       {selectedEvent && (

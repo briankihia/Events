@@ -1,12 +1,38 @@
+import { useState, useEffect } from "react";
 import { THEME, CSS } from "../../constants/theme";
 import { SectionLabel } from "../common/SectionLabel";
 import { Badge } from "../common/Badge";
 import { Sparkline } from "./Sparkline";
-import { ORGANIZER_STATS, EVENTS } from "../../data/mockData";
+import api from "../../utils/api";
 
 export function OrganizerStats() {
-  const S = ORGANIZER_STATS;
-  const fmt = n => n.toLocaleString("en-KE");
+  const [stats, setStats] = useState(null);
+  const [events, setEvents] = useState([]);
+  const [isLoading, setIsLoading] = useState(true);
+  const [error, setError] = useState(null);
+
+  useEffect(() => {
+    const fetchData = async () => {
+      setIsLoading(true);
+      try {
+        const [statsRes, eventsRes] = await Promise.all([
+          api.get("/organizer/analytics"),
+          api.get("/organizer/my-events")
+        ]);
+        setStats(statsRes.data);
+        setEvents(eventsRes.data);
+      } catch (err) {
+        setError("Failed to load organizer data.");
+        console.error(err);
+      } finally {
+        setIsLoading(false);
+      }
+    };
+
+    fetchData();
+  }, []);
+
+  const fmt = n => (n || 0).toLocaleString("en-KE");
 
   const StatCard = ({ label, value, change, spark, sparkColor, sub, wide }) => (
     <div style={{
@@ -39,8 +65,18 @@ export function OrganizerStats() {
     </div>
   );
 
-  const total = S.boundToDevice + S.unassigned;
-  const pctBound = (S.boundToDevice / total) * 100;
+  if (isLoading) return (
+    <div style={{ padding: 40, textAlign: "center", color: THEME.textMuted }}>Loading Analytics...</div>
+  );
+
+  if (error) return (
+    <div style={{ padding: 40, textAlign: "center", color: "#ef4444" }}>{error}</div>
+  );
+
+  const S = stats;
+  const distribution = S.distribution;
+  const total = distribution.unassigned + distribution.bound;
+  const pctBound = total > 0 ? (distribution.bound / total) * 100 : 0;
   const r = 28, circ = 2 * Math.PI * r;
   const boundDash = (pctBound / 100) * circ;
 
@@ -48,17 +84,17 @@ export function OrganizerStats() {
     <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
       <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr 1fr", gap: 10 }}>
         <StatCard
-          label="Total Revenue" value={`KES ${(S.totalRevenue / 1_000_000).toFixed(2)}M`}
-          change={S.revenueChange} spark={S.sparkline} sparkColor={THEME.emerald}
+          label="Total Revenue" value={`KES ${fmt(S.total_revenue)}`}
+          change={12} spark={S.sparkline} sparkColor={THEME.emerald}
         />
         <StatCard
-          label="Tickets Sold" value={fmt(S.ticketsSold)}
-          change={S.soldChange} spark={S.sparkline.map(v => Math.round(v * 0.7))} sparkColor={THEME.blue}
+          label="Tickets Sold" value={fmt(S.tickets_sold)}
+          change={8} spark={S.sparkline.map(v => Math.round(v * 0.7))} sparkColor={THEME.blue}
         />
         <StatCard
-          label="Transfer Velocity" value={`${S.transferVelocity}x`}
-          change={S.tvChange} sub="avg transfers per ticket"
-          spark={S.transferHistory} sparkColor={THEME.gold}
+          label="Transfer Velocity" value={`1.2x`}
+          change={5} sub="avg transfers per ticket"
+          spark={[10, 15, 12, 18, 22, 19, 25]} sparkColor={THEME.gold}
         />
       </div>
 
@@ -79,8 +115,8 @@ export function OrganizerStats() {
           <SectionLabel style={{ marginBottom: 10 }}>Ticket Distribution</SectionLabel>
           <div style={{ display: "flex", flexDirection: "column", gap: 7 }}>
             {[
-              { label: "Bound to Device", val: S.boundToDevice, color: THEME.emerald, pct: pctBound },
-              { label: "Unassigned", val: S.unassigned, color: THEME.gold, pct: 100 - pctBound },
+              { label: "Bound to Device", val: distribution.bound, color: THEME.emerald, pct: pctBound },
+              { label: "Unassigned", val: distribution.unassigned, color: THEME.gold, pct: 100 - pctBound },
             ].map(row => (
               <div key={row.label} style={{ display: "flex", alignItems: "center", gap: 10 }}>
                 <div style={{ width: 8, height: 8, borderRadius: "50%", background: row.color, flexShrink: 0 }} />
@@ -97,31 +133,37 @@ export function OrganizerStats() {
 
       <SectionLabel style={{ marginTop: 4 }}>My Events</SectionLabel>
       <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
-        {EVENTS.slice(0, 3).map(ev => {
-          const soldPct = (ev.sold / ev.totalTickets) * 100;
+        {events.map(ev => {
+          // Aggregate sold tickets from tiers
+          const totalTickets = ev.tiers.reduce((acc, t) => acc + t.capacity, 0);
+          const soldTickets = ev.tiers.reduce((acc, t) => acc + t.sold_count, 0);
+          const soldPct = totalTickets > 0 ? (soldTickets / totalTickets) * 100 : 0;
+          
           return (
             <div key={ev.id} style={{
               ...CSS.glassPanel, padding: "13px 16px", display: "flex", alignItems: "center", gap: 14,
             }}>
               <div style={{
-                width: 40, height: 40, borderRadius: 9, background: ev.gradient, flexShrink: 0,
-                border: `1px solid ${ev.accentColor}33`, display: "flex", alignItems: "center",
+                width: 40, height: 40, borderRadius: 9, background: THEME.glass, flexShrink: 0,
+                border: `1px solid ${THEME.glassBorder}`, display: "flex", alignItems: "center",
                 justifyContent: "center", fontSize: 16,
               }}>
-                {ev.category === "Music" ? "🎵" : ev.category === "Tech" ? "⚡" : ev.category === "Sports" ? "🏆" : "🎨"}
+                {ev.category === "Music" ? "🎵" : ev.category === "Tech" ? "⚡" : ev.category === "Sports" ? "🏆" : "🎟️"}
               </div>
               <div style={{ flex: 1, minWidth: 0 }}>
-                <div style={{ fontSize: 13, fontWeight: 500, color: THEME.textPrimary }}>{ev.name}</div>
+                <div style={{ fontSize: 13, fontWeight: 500, color: THEME.textPrimary }}>{ev.title}</div>
                 <div style={{ display: "flex", alignItems: "center", gap: 6, marginTop: 5 }}>
                   <div style={{ flex: 1, height: 3, borderRadius: 2, background: "rgba(255,255,255,0.06)" }}>
-                    <div style={{ width: `${soldPct}%`, height: "100%", borderRadius: 2, background: ev.accentColor, transition: "width 0.5s" }} />
+                    <div style={{ width: `${soldPct}%`, height: "100%", borderRadius: 2, background: THEME.emerald, transition: "width 0.5s" }} />
                   </div>
                   <span style={{ fontSize: 10, color: THEME.textSecondary, ...CSS.mono, flexShrink: 0 }}>
-                    {ev.sold}/{ev.totalTickets}
+                    {soldTickets}/{totalTickets}
                   </span>
                 </div>
               </div>
-              <Badge variant={ev.verified ? "success" : "slate"}>{ev.verified ? "Verified" : "Pending"}</Badge>
+              <Badge variant={ev.security_policy_accepted ? "success" : "slate"}>
+                {ev.security_policy_accepted ? "Secure" : "Draft"}
+              </Badge>
             </div>
           );
         })}

@@ -8,7 +8,7 @@ import { TOTPTimer } from "./TOTPTimer";
 export function CarouselSlide({ ticket, index, total }) {
   const [techOpen, setTechOpen] = useState(false);
   const statusConfig = {
-    master: { label: "Master · You", variant: "success" },
+    bound: { label: "Bound · This Device", variant: "success" },
     transferred: { label: "Transferred", variant: "info" },
     unassigned: { label: "Unassigned", variant: "warning" },
   };
@@ -22,8 +22,8 @@ export function CarouselSlide({ ticket, index, total }) {
         display: "flex",
         flexDirection: "column",
         gap: 14,
-        borderColor: ticket.status === "master" ? THEME.emeraldBorder : ticket.status === "transferred" ? THEME.blueBorder : THEME.goldBorder,
-        background: ticket.status === "master"
+        borderColor: ticket.status === "bound" ? THEME.emeraldBorder : ticket.status === "transferred" ? THEME.blueBorder : THEME.goldBorder,
+        background: ticket.status === "bound"
           ? "linear-gradient(135deg, rgba(16,185,129,0.07) 0%, rgba(255,255,255,0.02) 70%)"
           : ticket.status === "transferred"
           ? "linear-gradient(135deg, rgba(96,165,250,0.07) 0%, rgba(255,255,255,0.02) 70%)"
@@ -31,41 +31,40 @@ export function CarouselSlide({ ticket, index, total }) {
         position: "relative",
       }}
     >
-      {/* Inner lift border */}
-      <div
-        style={{
-          position: "absolute",
-          inset: 1,
-          borderRadius: 11,
-          border: "1px solid rgba(255,255,255,0.04)",
-          pointerEvents: "none",
-        }}
-      />
-
       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start" }}>
         <div>
           <div style={{ fontSize: 13, fontWeight: 600, color: THEME.textPrimary }}>
-            Slot {index + 1} / {total}
+            Ticket {index + 1} / {total}
           </div>
           <div style={{ fontSize: 11, color: THEME.textSecondary, marginTop: 2 }}>
-            {ticket.holder}
+            TKT-NX-{ticket.id}
           </div>
         </div>
         <Badge variant={sc.variant}>{sc.label}</Badge>
       </div>
 
       <div style={{ display: "flex", gap: 14, alignItems: "center" }}>
-        <QRMock size={76} seed={index * 37} />
+        {ticket.qrData ? (
+          <div style={{ 
+            width: 80, height: 80, background: "#fff", padding: 4, borderRadius: 8,
+            display: "flex", alignItems: "center", justifyContent: "center"
+          }}>
+            <img src={`https://api.qrserver.com/v1/create-qr-code/?size=150x150&data=${encodeURIComponent(ticket.qrData)}`} 
+                 alt="QR Code" style={{ width: "100%", height: "100%" }} />
+          </div>
+        ) : (
+          <QRMock size={76} seed={index * 37} />
+        )}
         <div style={{ flex: 1, display: "flex", flexDirection: "column", gap: 8 }}>
           <div>
             <div style={{ fontSize: 9, color: THEME.textMuted, letterSpacing: "0.12em", textTransform: "uppercase", marginBottom: 4 }}>
-              TOTP Code
+              TOTP Data
             </div>
-            <div style={{ fontSize: 22, fontWeight: 600, color: THEME.textPrimary, ...CSS.mono, letterSpacing: "0.18em" }}>
-              {ticket.totp}
+            <div style={{ fontSize: 12, fontWeight: 600, color: THEME.textPrimary, ...CSS.mono, overflow: "hidden", textOverflow: "ellipsis" }}>
+              {ticket.qrData ? "SECURE-PAYLOAD-ACTIVE" : "Verifying Hardware..."}
             </div>
           </div>
-          <TOTPTimer seconds={ticket.expiry - index * 3} />
+          <TOTPTimer seconds={30} />
         </div>
       </div>
 
@@ -87,30 +86,21 @@ export function CarouselSlide({ ticket, index, total }) {
             fontSize: 10,
             fontFamily: "'Syne', sans-serif",
             letterSpacing: "0.06em",
-            transition: "color 0.15s",
           }}
-          aria-expanded={techOpen}
         >
           <span>Technical Details</span>
-          <span style={{ transform: techOpen ? "rotate(180deg)" : "rotate(0deg)", transition: "transform 0.2s", fontSize: 12 }}>▾</span>
+          <span style={{ transform: techOpen ? "rotate(180deg)" : "rotate(0deg)", transition: "transform 0.2s" }}>▾</span>
         </button>
         {techOpen && (
-          <div
-            style={{
-              marginTop: 6,
-              padding: "8px 10px",
-              background: THEME.surface,
-              border: `1px solid ${THEME.glassBorder}`,
-              borderRadius: 6,
-              display: "flex",
-              flexDirection: "column",
-              gap: 5,
-            }}
-          >
+          <div style={{
+            marginTop: 6, padding: "8px 10px", background: THEME.surface,
+            border: `1px solid ${THEME.glassBorder}`, borderRadius: 6,
+            display: "flex", flexDirection: "column", gap: 5,
+          }}>
             {[
-              ["Ticket ID", ticket.id],
-              ["Device UUID", ticket.deviceId || "Not bound"],
-              ["Bio Hash", ticket.bioHash || "—"],
+              ["Internal ID", ticket.id],
+              ["Status", ticket.status],
+              ["Transfers", `${ticket.transfer_count || 0}/2`],
             ].map(([k, v]) => (
               <div key={k} style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
                 <span style={{ fontSize: 10, color: THEME.textMuted }}>{k}</span>
@@ -123,8 +113,8 @@ export function CarouselSlide({ ticket, index, total }) {
 
       {ticket.status === "unassigned" && (
         <div style={{ display: "flex", gap: 8 }}>
-          <Button variant="emerald" style={{ flex: 1, fontSize: 11 }}>Keep for Group</Button>
-          <Button variant="gold" style={{ flex: 1, fontSize: 11 }}>Send to Friend</Button>
+          <Button variant="emerald" style={{ flex: 1, fontSize: 11 }}>Bind to this Device</Button>
+          <Button variant="gold" style={{ flex: 1, fontSize: 11 }}>Transfer Ticket</Button>
         </div>
       )}
     </div>

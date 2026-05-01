@@ -1,21 +1,46 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { THEME, CSS } from "../../constants/theme";
 import { Badge } from "../common/Badge";
 import { SectionLabel } from "../common/SectionLabel";
-import { QUEUE_USERS } from "../../data/mockData";
+import api from "../../utils/api";
 import { KYCPanel } from "./KYCPanel";
 
 export function AgentDashboard() {
+  const [queue, setQueue] = useState([]);
+  const [isLoading, setIsLoading] = useState(true);
+  const [error, setError] = useState(null);
   const [selectedUser, setSelectedUser] = useState(null);
   const [resolved, setResolved] = useState([]);
 
-  const pendingUsers = QUEUE_USERS.filter((u) => !resolved.includes(u.id));
+  const fetchQueue = async () => {
+    setIsLoading(true);
+    try {
+      const response = await api.get("/agent/queue");
+      setQueue(response.data);
+    } catch (err) {
+      setError("Failed to load verification queue.");
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    fetchQueue();
+  }, []);
 
   const flagConfig = {
     "high-stakes": { label: "High Stakes", variant: "danger" },
     "bulk-carry": { label: "Bulk Carry", variant: "warning" },
     "bio-fail": { label: "Bio Failure", variant: "info" },
   };
+
+  const handleResolve = (ticketId) => {
+    setResolved(r => [...r, ticketId]);
+    setQueue(q => q.filter(t => t.id !== ticketId));
+    setSelectedUser(null);
+  };
+
+  if (isLoading) return <div style={{ padding: 40, textAlign: "center", color: THEME.textMuted }}>Loading Queue...</div>;
 
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: 16 }}>
@@ -27,10 +52,10 @@ export function AgentDashboard() {
             onClick={() => setSelectedUser(null)}
           />
           <KYCPanel
-            user={selectedUser}
+            ticket={selectedUser}
             onClose={() => setSelectedUser(null)}
-            onApprove={(id) => setResolved((r) => [...r, id])}
-            onReject={(id) => setResolved((r) => [...r, id])}
+            onApprove={() => handleResolve(selectedUser.id)}
+            onReject={() => handleResolve(selectedUser.id)}
           />
         </>
       )}
@@ -38,9 +63,9 @@ export function AgentDashboard() {
       {/* Stats row */}
       <div style={{ display: "grid", gridTemplateColumns: "repeat(3, 1fr)", gap: 10 }}>
         {[
-          { label: "In Queue", value: pendingUsers.length, color: THEME.gold },
-          { label: "Cleared Today", value: resolved.length, color: THEME.emerald },
-          { label: "High Stakes", value: pendingUsers.filter((u) => u.flag === "high-stakes").length, color: THEME.red },
+          { label: "In Queue", value: queue.length, color: THEME.gold },
+          { label: "Cleared", value: resolved.length, color: THEME.emerald },
+          { label: "Urgent", value: queue.filter(t => t.transfer_count >= 2).length, color: THEME.red },
         ].map((s) => (
           <div key={s.label} style={{ ...CSS.glassPanel, padding: "14px 16px" }}>
             <div style={{ fontSize: 10, color: THEME.textMuted, letterSpacing: "0.1em", textTransform: "uppercase", marginBottom: 4 }}>{s.label}</div>
@@ -52,64 +77,39 @@ export function AgentDashboard() {
       {/* Queue */}
       <div>
         <SectionLabel>Verification Queue — Click to Review</SectionLabel>
-        {pendingUsers.length === 0 ? (
-          <div
-            style={{
-              ...CSS.glassPanel,
-              padding: "28px",
-              textAlign: "center",
-              color: THEME.textMuted,
-              fontSize: 13,
-            }}
-          >
+        {queue.length === 0 ? (
+          <div style={{ ...CSS.glassPanel, padding: "28px", textAlign: "center", color: THEME.textMuted, fontSize: 13 }}>
             ✓ Queue is clear — all cases resolved
           </div>
         ) : (
           <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
-            {pendingUsers.map((u) => {
-              const fc = flagConfig[u.flag] || flagConfig["bio-fail"];
+            {queue.map((t) => {
+              const isUrgent = t.transfer_count >= 2;
               return (
                 <div
-                  key={u.id}
-                  onClick={() => setSelectedUser(u)}
+                  key={t.id}
+                  onClick={() => setSelectedUser(t)}
                   style={{
-                    ...CSS.glassPanel,
-                    padding: "13px 16px",
-                    display: "flex",
-                    alignItems: "center",
-                    gap: 12,
-                    cursor: "pointer",
-                    borderColor: selectedUser?.id === u.id ? u.accentColor + "55" : THEME.glassBorder,
-                    background: selectedUser?.id === u.id ? u.accentBg : THEME.glass,
-                    transition: "all 0.18s ease",
+                    ...CSS.glassPanel, padding: "13px 16px", display: "flex", alignItems: "center", gap: 12, cursor: "pointer",
+                    borderColor: isUrgent ? THEME.redBorder : THEME.glassBorder,
+                    background: THEME.glass, transition: "all 0.18s ease",
                   }}
                 >
-                  <div
-                    style={{
-                      width: 36,
-                      height: 36,
-                      borderRadius: 10,
-                      background: u.accentBg,
-                      border: `1px solid ${u.accentColor}44`,
-                      display: "flex",
-                      alignItems: "center",
-                      justifyContent: "center",
-                      fontSize: 12,
-                      fontWeight: 700,
-                      color: u.accentColor,
-                      flexShrink: 0,
-                    }}
-                  >
-                    {u.initials}
+                  <div style={{
+                    width: 36, height: 36, borderRadius: 10, background: isUrgent ? "rgba(239, 68, 68, 0.1)" : THEME.emeraldBg,
+                    border: `1px solid ${isUrgent ? "rgba(239, 68, 68, 0.2)" : THEME.emeraldBorder}`,
+                    display: "flex", alignItems: "center", justifyContent: "center", fontSize: 12, fontWeight: 700, color: isUrgent ? "#ef4444" : THEME.emerald, flexShrink: 0
+                  }}>
+                    {t.owner?.username?.slice(0, 2).toUpperCase() || "T"}
                   </div>
                   <div style={{ flex: 1, minWidth: 0 }}>
-                    <div style={{ fontSize: 13, fontWeight: 500, color: THEME.textPrimary }}>{u.name}</div>
-                    <div style={{ fontSize: 11, color: THEME.textMuted }}>{u.reason}</div>
+                    <div style={{ fontSize: 13, fontWeight: 500, color: THEME.textPrimary }}>User: {t.owner?.username}</div>
+                    <div style={{ fontSize: 11, color: THEME.textMuted }}>Ticket ID: TKT-NX-{t.id} · {t.transfer_count} transfers</div>
                   </div>
                   <div style={{ display: "flex", flexDirection: "column", alignItems: "flex-end", gap: 5 }}>
-                    <Badge variant={fc.variant}>{fc.label}</Badge>
+                    <Badge variant={isUrgent ? "danger" : "info"}>{isUrgent ? "High Risk" : "Pending"}</Badge>
                     <span style={{ fontSize: 10, color: THEME.textMuted, ...CSS.mono }}>
-                      {u.ticketCount} ticket{u.ticketCount !== 1 ? "s" : ""}
+                      Override Req
                     </span>
                   </div>
                 </div>
