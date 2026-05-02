@@ -5,7 +5,7 @@ import { Button } from "../common/Button";
 import { QRMock } from "./QRMock";
 import { TOTPTimer } from "./TOTPTimer";
 
-export function CarouselSlide({ ticket, index, total }) {
+export function CarouselSlide({ ticket, index, total, onBind, onTransfer }) {
   const [techOpen, setTechOpen] = useState(false);
   const statusConfig = {
     bound: { label: "Bound · This Device", variant: "success" },
@@ -113,8 +113,20 @@ export function CarouselSlide({ ticket, index, total }) {
 
       {ticket.status === "unassigned" && (
         <div style={{ display: "flex", gap: 8 }}>
-          <Button variant="emerald" style={{ flex: 1, fontSize: 11 }}>Bind to this Device</Button>
-          <Button variant="gold" style={{ flex: 1, fontSize: 11 }}>Transfer Ticket</Button>
+          <Button 
+            variant="emerald" 
+            style={{ flex: 1, fontSize: 11 }}
+            onClick={() => onBind(ticket.id)}
+          >
+            Bind to this Device
+          </Button>
+          <Button 
+            variant="gold" 
+            style={{ flex: 1, fontSize: 11 }}
+            onClick={() => onTransfer(ticket)}
+          >
+            Transfer Ticket
+          </Button>
         </div>
       )}
     </div>

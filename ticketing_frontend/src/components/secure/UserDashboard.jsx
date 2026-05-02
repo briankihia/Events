@@ -5,6 +5,7 @@ import { SectionLabel } from "../common/SectionLabel";
 import { Button } from "../common/Button";
 import { BiometricScanner } from "./BiometricScanner";
 import { CarouselSlide } from "./CarouselSlide";
+import { TransferModal } from "./TransferModal";
 import api from "../../utils/api";
 
 export function UserDashboard() {
@@ -14,6 +15,14 @@ export function UserDashboard() {
   const [showCarousel, setShowCarousel] = useState(false);
   const [carouselIndex, setCarouselIndex] = useState(0);
   const [qrCodes, setQrCodes] = useState({}); // ticketId -> { code, expires }
+  
+  // Binding State
+  const [isBinding, setIsBinding] = useState(false);
+  const [bindingProgress, setBindingProgress] = useState(0);
+  const [bindingTicketId, setBindingTicketId] = useState(null);
+
+  // Transfer State
+  const [transferTicket, setTransferTicket] = useState(null);
 
   const fetchTickets = async () => {
     setIsLoading(true);
@@ -31,6 +40,50 @@ export function UserDashboard() {
   useEffect(() => {
     fetchTickets();
   }, []);
+
+  const handleBindTicket = async (ticketId) => {
+    setIsBinding(true);
+    setBindingTicketId(ticketId);
+    setBindingProgress(0);
+    
+    let p = 0;
+    const interval = setInterval(() => {
+      p += 5;
+      setBindingProgress(Math.min(95, p));
+    }, 100);
+
+    try {
+      const deviceUuid = btoa(navigator.userAgent).slice(0, 16);
+      const biometricHash = "SHA256-" + Math.random().toString(36).slice(2);
+
+      await api.post(`/tickets/${ticketId}/bind`, {
+        device_uuid: deviceUuid,
+        biometric_hash: biometricHash
+      });
+
+      clearInterval(interval);
+      setBindingProgress(100);
+      
+      // Artificial delay to show completion
+      setTimeout(() => {
+        setIsBinding(false);
+        setBindingTicketId(null);
+        fetchTickets();
+      }, 1000);
+    } catch (err) {
+      clearInterval(interval);
+      setIsBinding(false);
+      setBindingTicketId(null);
+      alert(err.response?.data?.detail || "Device binding failed.");
+    }
+  };
+
+  const handleTransferSubmit = async (ticketId, email) => {
+    await api.post(`/tickets/${ticketId}/transfer`, {
+      recipient_email: email
+    });
+    fetchTickets();
+  };
 
   const handleBioSuccess = useCallback(async () => {
     // Attempt to generate QR codes for all bound tickets
@@ -56,14 +109,51 @@ export function UserDashboard() {
   const prev = () => setCarouselIndex((i) => Math.max(0, i - 1));
   const next = () => setCarouselIndex((i) => Math.min(tickets.length - 1, i + 1));
 
-  if (isLoading) return <div style={{ padding: 40, textAlign: "center", color: THEME.textMuted }}>Loading Tickets...</div>;
+  if (isLoading && !isBinding) return <div style={{ padding: 40, textAlign: "center", color: THEME.textMuted }}>Loading Tickets...</div>;
   if (error) return <div style={{ padding: 40, textAlign: "center", color: "#ef4444" }}>{error}</div>;
 
   const boundTickets = tickets.filter(t => t.status === "bound");
-  const unboundTickets = tickets.filter(t => t.status === "unassigned");
 
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: 20 }}>
+      {/* Binding Overlay */}
+      {isBinding && (
+        <div style={{
+          position: "fixed", inset: 0, zIndex: 1000,
+          background: "rgba(0,0,0,0.8)", backdropFilter: "blur(10px)",
+          display: "flex", alignItems: "center", justifyContent: "center"
+        }}>
+          <div style={{ ...CSS.glassPanel, width: 320, padding: 30, textAlign: "center", display: "flex", flexDirection: "column", gap: 20 }}>
+            <div style={{ fontSize: 40 }}>{bindingProgress === 100 ? "✓" : "📱"}</div>
+            <div>
+              <div style={{ fontSize: 16, fontWeight: 700, color: THEME.textPrimary }}>
+                {bindingProgress === 100 ? "Success!" : "Binding Hardware"}
+              </div>
+              <div style={{ fontSize: 12, color: THEME.textMuted, marginTop: 6 }}>
+                {bindingProgress === 100 ? "Ticket linked to this device." : "Cryptographically securing your ticket…"}
+              </div>
+            </div>
+            <div style={{ width: "100%", height: 4, background: "rgba(255,255,255,0.1)", borderRadius: 2 }}>
+              <div style={{ 
+                height: "100%", width: `${bindingProgress}%`, 
+                background: bindingProgress === 100 ? THEME.emerald : THEME.gold, 
+                borderRadius: 2, transition: "width 0.1s linear, background 0.3s" 
+              }} />
+            </div>
+            <div style={{ fontSize: 10, color: THEME.textMuted, ...CSS.mono }}>{bindingProgress}% Complete</div>
+          </div>
+        </div>
+      )}
+
+      {/* Transfer Modal */}
+      {transferTicket && (
+        <TransferModal 
+          ticket={transferTicket} 
+          onClose={() => setTransferTicket(null)} 
+          onTransfer={handleTransferSubmit} 
+        />
+      )}
+
       {/* Overview Header */}
       <div style={{ ...CSS.glassPanel, padding: "20px 22px", display: "flex", justifyContent: "space-between", alignItems: "center" }}>
         <div>
@@ -114,6 +204,8 @@ export function UserDashboard() {
               }}
               index={carouselIndex}
               total={tickets.length}
+              onBind={handleBindTicket}
+              onTransfer={setTransferTicket}
             />
           </div>
         </div>
@@ -140,6 +232,12 @@ export function UserDashboard() {
               <Badge variant={t.status === "bound" ? "success" : "warning"}>
                 {t.status}
               </Badge>
+              {t.status === "unassigned" && (
+                <div style={{ display: "flex", gap: 6 }}>
+                  <Button variant="ghost" style={{ fontSize: 9, padding: "4px 8px" }} onClick={() => handleBindTicket(t.id)}>Bind</Button>
+                  <Button variant="ghost" style={{ fontSize: 9, padding: "4px 8px" }} onClick={() => setTransferTicket(t)}>Transfer</Button>
+                </div>
+              )}
             </div>
           ))}
           {tickets.length === 0 && (
