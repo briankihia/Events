@@ -15,8 +15,12 @@ export const AuthProvider = ({ children }) => {
           const response = await api.get('/auth/me');
           setUser(response.data);
         } catch (error) {
-          localStorage.removeItem('nexus_token');
-          setUser(null);
+          if (error.response && error.response.status === 401) {
+            localStorage.removeItem('nexus_token');
+            setUser(null);
+          }
+          // On network errors, we keep the user state as is (or null if not yet set)
+          // but don't clear the token aggressively.
         }
       }
       setLoading(false);

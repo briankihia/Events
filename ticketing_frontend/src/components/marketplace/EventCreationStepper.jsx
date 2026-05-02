@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useRef } from "react";
 import { THEME, CSS } from "../../constants/theme";
 import { Button } from "../common/Button";
 import { Input } from "../common/Input";
@@ -35,6 +35,9 @@ export function EventCreationStepper({ onComplete }) {
   const [step, setStep] = useState(0);
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState("");
+  const [isDragging, setIsDragging] = useState(false);
+  const fileInputRef = useRef(null);
+
   const [form, setForm] = useState({
     name: "", description: "", category: "Music", date: "", time: "",
     venue: "", city: "", media_url: "https://images.unsplash.com/photo-1492684223066-81342ee5ff30",
@@ -52,6 +55,41 @@ export function EventCreationStepper({ onComplete }) {
   };
   const addTier = () => set("tiers", [...form.tiers, { name: "", price: "", capacity: "" }]);
   const removeTier = (i) => set("tiers", form.tiers.filter((_, idx) => idx !== i));
+
+  const handleFile = (file) => {
+    if (!file) return;
+    if (!file.type.startsWith('image/')) {
+      setError("Please upload an image file (JPG, PNG, or WEBP).");
+      return;
+    }
+    if (file.size > 15 * 1024 * 1024) {
+      setError("File size exceeds 15MB limit.");
+      return;
+    }
+
+    const reader = new FileReader();
+    reader.onload = (e) => {
+      set("media_url", e.target.result);
+      setError("");
+    };
+    reader.readAsDataURL(file);
+  };
+
+  const onDragOver = (e) => {
+    e.preventDefault();
+    setIsDragging(true);
+  };
+
+  const onDragLeave = () => {
+    setIsDragging(false);
+  };
+
+  const onDrop = (e) => {
+    e.preventDefault();
+    setIsDragging(false);
+    const file = e.dataTransfer.files[0];
+    handleFile(file);
+  };
 
   const canAdvance = () => {
     if (step === 0) return form.name.trim().length > 0 && form.date && form.category;
@@ -170,16 +208,88 @@ export function EventCreationStepper({ onComplete }) {
         {step === 1 && (
           <div style={{ display: "flex", flexDirection: "column", gap: 16 }}>
             <SectionLabel style={{ marginBottom: 4 }}>Media & Venue</SectionLabel>
-            <div style={{
-              border: `2px dashed ${THEME.glassBorder}`, borderRadius: 10, padding: "28px",
-              textAlign: "center", cursor: "pointer", transition: "border-color 0.2s",
-              display: "flex", flexDirection: "column", alignItems: "center", gap: 10,
-            }}>
-              <div style={{ fontSize: 28 }}>🖼</div>
-              <div style={{ fontSize: 13, color: THEME.textSecondary }}>Drop event banner here or click to upload</div>
-              <div style={{ fontSize: 11, color: THEME.textMuted }}>Recommended: 2400×1350px · Max 15MB · JPG/PNG/WEBP</div>
-              <Button variant="ghost" style={{ fontSize: 11 }}>Browse Files</Button>
+            
+            <input 
+              type="file" 
+              ref={fileInputRef} 
+              style={{ display: "none" }} 
+              accept="image/*"
+              onChange={(e) => handleFile(e.target.files[0])}
+            />
+
+            <div 
+              onDragOver={onDragOver}
+              onDragLeave={onDragLeave}
+              onDrop={onDrop}
+              onClick={() => fileInputRef.current?.click()}
+              style={{
+                border: `2px dashed ${isDragging ? THEME.emerald : THEME.glassBorder}`, 
+                borderRadius: 10, 
+                padding: form.media_url && !form.media_url.startsWith('http') ? "10px" : "28px",
+                textAlign: "center", 
+                cursor: "pointer", 
+                transition: "all 0.2s",
+                display: "flex", 
+                flexDirection: "column", 
+                alignItems: "center", 
+                gap: 10,
+                background: isDragging ? THEME.emeraldBg : THEME.glass,
+                position: "relative",
+                overflow: "hidden",
+                minHeight: 160,
+                justifyContent: "center"
+              }}
+            >
+              {form.media_url && !form.media_url.includes('unsplash.com') ? (
+                <div style={{ width: "100%", position: "relative" }}>
+                  <img 
+                    src={form.media_url} 
+                    alt="Preview" 
+                    style={{ 
+                      width: "100%", 
+                      maxHeight: 200, 
+                      objectFit: "cover", 
+                      borderRadius: 6,
+                      display: "block"
+                    }} 
+                  />
+                  <div style={{
+                    position: "absolute",
+                    top: 8,
+                    right: 8,
+                    display: "flex",
+                    gap: 8
+                  }}>
+                    <Button 
+                      variant="danger" 
+                      style={{ padding: "4px 8px", fontSize: 10 }}
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        set("media_url", "https://images.unsplash.com/photo-1492684223066-81342ee5ff30");
+                      }}
+                    >
+                      Remove
+                    </Button>
+                  </div>
+                  <div style={{ fontSize: 11, color: THEME.textMuted, marginTop: 8 }}>
+                    Click or drag to replace
+                  </div>
+                </div>
+              ) : (
+                <>
+                  <div style={{ fontSize: 28 }}>🖼</div>
+                  <div style={{ fontSize: 13, color: THEME.textPrimary, fontWeight: 600 }}>
+                    {isDragging ? "Drop to upload" : "Drop event banner here or click to upload"}
+                  </div>
+                  <div style={{ fontSize: 11, color: THEME.textMuted }}>Recommended: 2400×1350px · Max 15MB · JPG/PNG/WEBP</div>
+                  <Button variant="ghost" style={{ fontSize: 11 }} onClick={(e) => {
+                    e.stopPropagation();
+                    fileInputRef.current?.click();
+                  }}>Browse Files</Button>
+                </>
+              )}
             </div>
+
             <div style={{ display: "grid", gridTemplateColumns: "2fr 1fr", gap: 12 }}>
               <Input label="Venue Name" placeholder="e.g. Obsidian Arena" required
                 value={form.venue} onChange={v => set("venue", v)} />

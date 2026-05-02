@@ -1,7 +1,9 @@
 from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy import select, func
+from sqlalchemy.orm import selectinload
 from typing import List
+from datetime import datetime, timedelta
 from ..database import get_db
 from ..models import User, Event, TicketTier, Ticket, UserRole, TicketStatus
 from ..schemas import EventCreate, EventResponse, TicketTierCreate
@@ -43,7 +45,15 @@ async def create_event(
         db.add(new_tier)
     
     await db.commit()
-    await db.refresh(new_event)
+    
+    # Reload with tiers for serialization
+    result = await db.execute(
+        select(Event)
+        .where(Event.id == new_event.id)
+        .options(selectinload(Event.tiers))
+    )
+    new_event = result.scalar_one()
+    
     return new_event
 
 @router.get("/my-events", response_model=List[EventResponse])
@@ -51,7 +61,11 @@ async def get_my_events(
     db: AsyncSession = Depends(get_db),
     current_user: User = Depends(check_organizer)
 ):
-    result = await db.execute(select(Event).where(Event.organizer_id == current_user.id))
+    result = await db.execute(
+        select(Event)
+        .where(Event.organizer_id == current_user.id)
+        .options(selectinload(Event.tiers))
+    )
     return result.scalars().all()
 
 @router.get("/analytics")
@@ -67,7 +81,12 @@ async def get_analytics(
     event_ids = [e for e in events_result.scalars().all()]
     
     if not event_ids:
-        return {"total_revenue": 0, "tickets_sold": 0, "distribution": {"unassigned": 0, "bound": 0}}
+        return {
+            "total_revenue": 0, 
+            "tickets_sold": 0, 
+            "distribution": {"unassigned": 0, "bound": 0},
+            "sparkline": [0, 0, 0, 0, 0, 0, 0]
+        }
 
     # Revenue
     revenue_result = await db.execute(
@@ -85,6 +104,18 @@ async def get_analytics(
         select(func.count(Ticket.id)).where(Ticket.event_id.in_(event_ids), Ticket.status == TicketStatus.BOUND)
     )
     
+    # Analytics - Sparkline (last 7 days)
+    sparkline = []
+    for i in range(6, -1, -1):
+        day_start = datetime.utcnow().replace(hour=0, minute=0, second=0, microsecond=0) - timedelta(days=i)
+        day_end = day_start + timedelta(days=1)
+        
+        day_sales = await db.execute(
+            select(func.count(Ticket.id))
+            .where(Ticket.event_id.in_(event_ids), Ticket.purchase_date >= day_start, Ticket.purchase_date < day_end)
+        )
+        sparkline.append(day_sales.scalar() or 0)
+    
     return {
         "total_revenue": total_revenue,
         "tickets_sold": unassigned_count.scalar() + bound_count.scalar(),
@@ -92,5 +123,5 @@ async def get_analytics(
             "unassigned": unassigned_count.scalar(),
             "bound": bound_count.scalar()
         },
-        "sparkline": [10, 20, 15, 30, 45, 40, 55] # Mock data for the emerald sparkline
+        "sparkline": sparkline
     }

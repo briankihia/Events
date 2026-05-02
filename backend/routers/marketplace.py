@@ -1,6 +1,7 @@
 from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy import select
+from sqlalchemy.orm import selectinload
 from typing import List, Optional
 from ..database import get_db
 from ..models import Event, TicketTier, Ticket, User, TicketStatus
@@ -11,7 +12,7 @@ router = APIRouter()
 
 @router.get("/events", response_model=List[EventResponse])
 async def list_events(category: Optional[str] = None, db: AsyncSession = Depends(get_db)):
-    query = select(Event)
+    query = select(Event).options(selectinload(Event.tiers))
     if category:
         query = query.where(Event.category == category)
     result = await db.execute(query)
@@ -19,7 +20,11 @@ async def list_events(category: Optional[str] = None, db: AsyncSession = Depends
 
 @router.get("/events/{event_id}", response_model=EventResponse)
 async def get_event(event_id: int, db: AsyncSession = Depends(get_db)):
-    result = await db.execute(select(Event).where(Event.id == event_id))
+    result = await db.execute(
+        select(Event)
+        .where(Event.id == event_id)
+        .options(selectinload(Event.tiers))
+    )
     event = result.scalar_one_or_none()
     if not event:
         raise HTTPException(status_code=404, detail="Event not found")
@@ -53,5 +58,13 @@ async def purchase_ticket(
     
     db.add(new_ticket)
     await db.commit()
-    await db.refresh(new_ticket)
+    
+    # Reload with relationships to avoid lazy-loading issues during serialization
+    result = await db.execute(
+        select(Ticket)
+        .where(Ticket.id == new_ticket.id)
+        .options(selectinload(Ticket.event).selectinload(Event.tiers))
+    )
+    new_ticket = result.scalar_one()
+    
     return new_ticket

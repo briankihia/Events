@@ -1,4 +1,4 @@
-from pydantic import BaseModel, EmailStr, Field
+from pydantic import BaseModel, EmailStr, Field, computed_field
 from datetime import datetime
 from typing import List, Optional
 from .models import UserRole, TicketStatus
@@ -19,6 +19,11 @@ class UserResponse(UserBase):
 
     class Config:
         from_attributes = True
+
+    @computed_field
+    @property
+    def username(self) -> str:
+        return self.full_name or self.email.split("@")[0]
 
 # Event Schemas
 class TicketTierBase(BaseModel):
@@ -90,9 +95,30 @@ class KYCRequestResponse(BaseModel):
     reason: str
     created_at: datetime
     agent_notes: Optional[str] = None
+    id_image_url: Optional[str] = None
+    user: Optional[UserResponse] = None
+    ticket: Optional[TicketResponse] = None
+
+    @computed_field
+    @property
+    def owner(self) -> Optional[UserResponse]:
+        return self.user
+
+    @computed_field
+    @property
+    def transfer_count(self) -> int:
+        return self.ticket.transfer_count if self.ticket else 0
 
     class Config:
         from_attributes = True
+
+class AgentOverrideRequest(BaseModel):
+    reason: str
+    agent_notes: Optional[str] = None
+
+class AgentOverrideResponse(BaseModel):
+    message: str
+    recovery_token: str
 
 # Token Schemas
 class Token(BaseModel):

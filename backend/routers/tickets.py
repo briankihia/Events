@@ -1,11 +1,12 @@
 from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy import select
+from sqlalchemy.orm import selectinload
 from typing import List
 import pyotp
 import hashlib
 from ..database import get_db
-from ..models import Ticket, User, TicketStatus, UserRole
+from ..models import Ticket, User, TicketStatus, UserRole, Event
 from ..schemas import TicketResponse, TicketBind, TicketTransfer
 from .auth import get_current_user
 
@@ -16,7 +17,11 @@ async def get_my_tickets(
     db: AsyncSession = Depends(get_db),
     current_user: User = Depends(get_current_user)
 ):
-    result = await db.execute(select(Ticket).where(Ticket.owner_id == current_user.id))
+    result = await db.execute(
+        select(Ticket)
+        .where(Ticket.owner_id == current_user.id)
+        .options(selectinload(Ticket.event).selectinload(Event.tiers))
+    )
     return result.scalars().all()
 
 @router.post("/{ticket_id}/bind", response_model=TicketResponse)
@@ -43,7 +48,15 @@ async def bind_ticket(
     ticket.totp_secret = pyotp.random_base32()
     
     await db.commit()
-    await db.refresh(ticket)
+    
+    # Reload with relationships for serialization
+    result = await db.execute(
+        select(Ticket)
+        .where(Ticket.id == ticket.id)
+        .options(selectinload(Ticket.event).selectinload(Event.tiers))
+    )
+    ticket = result.scalar_one()
+    
     return ticket
 
 @router.post("/{ticket_id}/generate-qr")

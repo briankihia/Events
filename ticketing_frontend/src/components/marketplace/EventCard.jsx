@@ -102,7 +102,7 @@ export function EventCard({ event, onBuy }) {
           <div>
             <div style={{ fontSize: 10, color: THEME.textMuted, marginBottom: 2 }}>From</div>
             <div style={{ fontSize: 18, fontWeight: 700, color: THEME.textPrimary, ...CSS.mono }}>
-              KES {event.price.toLocaleString()}
+              KES {event.price?.toLocaleString() || "0"}
             </div>
           </div>
           <Button variant="solid" onClick={() => onBuy(event)} style={{ fontSize: 12 }}>

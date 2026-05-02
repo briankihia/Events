@@ -9,7 +9,7 @@ app = FastAPI(title="Nexus-Secure API", version="1.0.0")
 # CORS configuration
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["*"], # In production, specify frontend URL
+    allow_origins=["http://localhost:5173"], # Specifically allow React frontend
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],

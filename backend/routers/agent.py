@@ -1,10 +1,12 @@
 from fastapi import APIRouter, Depends, HTTPException
+from typing import List
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy import select
-from typing import List
+from sqlalchemy.orm import selectinload
+import secrets
 from ..database import get_db
-from ..models import User, Ticket, KYCRequest, UserRole, TicketStatus
-from ..schemas import KYCRequestResponse, KYCRequestCreate
+from ..models import User, Ticket, KYCRequest, UserRole, TicketStatus, Event
+from ..schemas import KYCRequestResponse, KYCRequestCreate, AgentOverrideRequest, AgentOverrideResponse
 from .auth import get_current_user
 
 router = APIRouter()
@@ -19,7 +21,15 @@ async def get_verification_queue(
     db: AsyncSession = Depends(get_db),
     current_agent: User = Depends(check_agent)
 ):
-    result = await db.execute(select(KYCRequest).where(KYCRequest.status == "pending"))
+    result = await db.execute(
+        select(KYCRequest)
+        .where(KYCRequest.status == "pending")
+        .options(
+            selectinload(KYCRequest.user),
+            selectinload(KYCRequest.ticket).selectinload(Ticket.event).selectinload(Event.tiers),
+            selectinload(KYCRequest.ticket).selectinload(Ticket.owner) # Frontend expects t.owner.username
+        )
+    )
     return result.scalars().all()
 
 @router.post("/verify/{request_id}")
@@ -51,9 +61,10 @@ async def verify_request(
     await db.commit()
     return {"message": f"Request {kyc_req.status} successfully"}
 
-@router.post("/override/{ticket_id}")
+@router.post("/override/{ticket_id}", response_model=AgentOverrideResponse)
 async def agent_override(
     ticket_id: int,
+    override_in: AgentOverrideRequest,
     db: AsyncSession = Depends(get_db),
     current_agent: User = Depends(check_agent)
 ):
@@ -70,4 +81,11 @@ async def agent_override(
     ticket.transfer_count = 0
     
     await db.commit()
-    return {"message": "Manual override complete. Ticket reset to UNASSIGNED state."}
+    
+    # Generate a mock recovery token for the frontend
+    recovery_token = f"NX-{secrets.token_hex(4).upper()}"
+    
+    return {
+        "message": "Manual override complete. Ticket reset to UNASSIGNED state.",
+        "recovery_token": recovery_token
+    }

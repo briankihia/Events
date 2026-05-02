@@ -85,11 +85,11 @@ export function OrganizerStats() {
       <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr 1fr", gap: 10 }}>
         <StatCard
           label="Total Revenue" value={`KES ${fmt(S.total_revenue)}`}
-          change={12} spark={S.sparkline} sparkColor={THEME.emerald}
+          change={12} spark={S.sparkline || [0,0,0,0]} sparkColor={THEME.emerald}
         />
         <StatCard
           label="Tickets Sold" value={fmt(S.tickets_sold)}
-          change={8} spark={S.sparkline.map(v => Math.round(v * 0.7))} sparkColor={THEME.blue}
+          change={8} spark={(S.sparkline || [0,0,0,0]).map(v => Math.round(v * 0.7))} sparkColor={THEME.blue}
         />
         <StatCard
           label="Transfer Velocity" value={`1.2x`}

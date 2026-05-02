@@ -19,7 +19,26 @@ export function MarketplaceDashboard() {
       try {
         const categoryParam = filter === "All" ? "" : `?category=${filter}`;
         const response = await api.get(`/marketplace/events${categoryParam}`);
-        setEvents(response.data);
+        
+        // Map backend data to frontend expectations
+        const mappedEvents = response.data.map(ev => ({
+          ...ev,
+          name: ev.title,
+          price: ev.tiers?.length > 0 ? Math.min(...ev.tiers.map(t => t.price)) : 0,
+          totalTickets: ev.tiers?.reduce((acc, t) => acc + (t.capacity || 0), 0) || 0,
+          sold: ev.tiers?.reduce((acc, t) => acc + (t.sold_count || 0), 0) || 0,
+          accentColor: ev.category === "Music" ? "#8b5cf6" : ev.category === "Tech" ? "#10b981" : "#f59e0b",
+          gradient: ev.category === "Music" 
+            ? "linear-gradient(135deg, #2e1065 0%, #8b5cf6 100%)" 
+            : ev.category === "Tech"
+            ? "linear-gradient(135deg, #064e3b 0%, #10b981 100%)"
+            : "linear-gradient(135deg, #78350f 0%, #f59e0b 100%)",
+          tags: [ev.category, "Secure Protocol"],
+          verified: ev.security_policy_accepted,
+          date: new Date(ev.date).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })
+        }));
+        
+        setEvents(mappedEvents);
       } catch (err) {
         setError("Failed to load events. Please try again later.");
         console.error(err);
