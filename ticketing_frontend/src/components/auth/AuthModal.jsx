@@ -70,10 +70,11 @@ export function AuthModal({ isOpen, onClose }) {
             position: "relative",
             width: "100%",
             maxWidth: 420,
+            maxHeight: "95vh",
+            overflowY: "auto",
             background: THEME.charcoal,
             border: `1px solid ${THEME.glassBorder}`,
             borderRadius: 24,
-            overflow: "hidden",
             boxShadow: "0 25px 50px -12px rgba(0,0,0,0.5)"
           }}
         >

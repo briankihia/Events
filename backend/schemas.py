@@ -62,6 +62,9 @@ class EventResponse(EventBase):
         from_attributes = True
 
 # Ticket Schemas
+class TicketPurchaseRequest(BaseModel):
+    phone_number: str
+
 class TicketResponse(BaseModel):
     id: int
     event_id: int

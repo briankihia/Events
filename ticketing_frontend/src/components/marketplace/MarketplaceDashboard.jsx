@@ -52,25 +52,24 @@ export function MarketplaceDashboard() {
 
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: 32 }}>
-      {/* Hero Section */}
       <div style={{ 
-        padding: "40px 0", 
+        padding: "clamp(20px, 5vw, 40px) 0", 
         borderBottom: `1px solid ${THEME.glassBorder}`,
         display: "flex",
         flexDirection: "column",
         gap: 16
       }}>
-        <div style={{ 
+        <div className="hero-title" style={{ 
           fontSize: 48, 
           fontWeight: 800, 
           color: THEME.textPrimary, 
           ...CSS.display, 
           letterSpacing: "-0.04em",
-          lineHeight: 1
+          lineHeight: 1.1
         }}>
           Secure the <span style={{ color: THEME.emerald }}>Future</span> of Live Events.
         </div>
-        <div style={{ fontSize: 16, color: THEME.textSecondary, maxWidth: 500, lineHeight: 1.6 }}>
+        <div style={{ fontSize: "clamp(14px, 2vw, 16px)", color: THEME.textSecondary, maxWidth: 500, lineHeight: 1.6 }}>
           Nexus Secure Protocol ensures every ticket is bound to your device. 
           Zero fraud. Zero scalping. Just pure experience.
         </div>

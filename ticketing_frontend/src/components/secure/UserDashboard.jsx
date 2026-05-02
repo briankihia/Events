@@ -64,7 +64,6 @@ export function UserDashboard() {
       clearInterval(interval);
       setBindingProgress(100);
       
-      // Artificial delay to show completion
       setTimeout(() => {
         setIsBinding(false);
         setBindingTicketId(null);
@@ -79,14 +78,12 @@ export function UserDashboard() {
   };
 
   const handleTransferSubmit = async (ticketId, email) => {
-    await api.post(`/tickets/${ticketId}/transfer`, {
+    return await api.post(`/tickets/${ticketId}/transfer`, {
       recipient_email: email
     });
-    fetchTickets();
   };
 
   const handleBioSuccess = useCallback(async () => {
-    // Attempt to generate QR codes for all bound tickets
     const boundTickets = tickets.filter(t => t.status === "bound");
     const codes = {};
     
@@ -112,11 +109,16 @@ export function UserDashboard() {
   if (isLoading && !isBinding) return <div style={{ padding: 40, textAlign: "center", color: THEME.textMuted }}>Loading Tickets...</div>;
   if (error) return <div style={{ padding: 40, textAlign: "center", color: "#ef4444" }}>{error}</div>;
 
+  const statusConfig = {
+    bound: { label: "Bound", variant: "success" },
+    unassigned: { label: "Unassigned", variant: "warning" },
+    pending_verification: { label: "Pending Verification", variant: "info" },
+  };
+
   const boundTickets = tickets.filter(t => t.status === "bound");
 
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: 20 }}>
-      {/* Binding Overlay */}
       {isBinding && (
         <div style={{
           position: "fixed", inset: 0, zIndex: 1000,
@@ -145,16 +147,14 @@ export function UserDashboard() {
         </div>
       )}
 
-      {/* Transfer Modal */}
       {transferTicket && (
         <TransferModal 
           ticket={transferTicket} 
-          onClose={() => setTransferTicket(null)} 
+          onClose={() => { setTransferTicket(null); fetchTickets(); }} 
           onTransfer={handleTransferSubmit} 
         />
       )}
 
-      {/* Overview Header */}
       <div style={{ ...CSS.glassPanel, padding: "20px 22px", display: "flex", justifyContent: "space-between", alignItems: "center" }}>
         <div>
           <div style={{ fontSize: 24, fontWeight: 700, color: THEME.textPrimary, ...CSS.display }}>My Tickets</div>
@@ -168,7 +168,6 @@ export function UserDashboard() {
         </div>
       </div>
 
-      {/* Biometric Gate */}
       {boundTickets.length > 0 && !showCarousel ? (
         <div style={{ ...CSS.glassPanel, padding: "28px 22px", display: "flex", flexDirection: "column", alignItems: "center", gap: 20 }}>
           <div style={{ textAlign: "center" }}>
@@ -211,26 +210,25 @@ export function UserDashboard() {
         </div>
       ) : null}
 
-      {/* Ticket List */}
       <div>
         <SectionLabel>All Tickets</SectionLabel>
         <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
           {tickets.map((t, i) => (
-            <div key={t.id} style={{ ...CSS.glassPanel, padding: "12px 16px", display: "flex", alignItems: "center", gap: 12 }}>
+            <div key={t.id} style={{ ...CSS.glassPanel, padding: "12px 16px", display: "flex", alignItems: "center", gap: 12, opacity: t.status === "pending_verification" ? 0.7 : 1 }}>
               <div style={{
                 width: 32, height: 32, borderRadius: 8,
-                background: t.status === "bound" ? THEME.emeraldBg : THEME.goldBg,
-                border: `1px solid ${t.status === "bound" ? THEME.emeraldBorder : THEME.goldBorder}`,
-                display: "flex", alignItems: "center", justifyContent: "center", fontSize: 12, fontWeight: 700, color: t.status === "bound" ? THEME.emerald : THEME.gold, ...CSS.mono
+                background: t.status === "bound" ? THEME.emeraldBg : t.status === "pending_verification" ? "rgba(96, 165, 250, 0.1)" : THEME.goldBg,
+                border: `1px solid ${t.status === "bound" ? THEME.emeraldBorder : t.status === "pending_verification" ? "rgba(96, 165, 250, 0.2)" : THEME.goldBorder}`,
+                display: "flex", alignItems: "center", justifyContent: "center", fontSize: 12, fontWeight: 700, color: t.status === "bound" ? THEME.emerald : t.status === "pending_verification" ? "#60a5fa" : THEME.gold, ...CSS.mono
               }}>
                 {i + 1}
               </div>
               <div style={{ flex: 1 }}>
                 <div style={{ fontSize: 13, color: THEME.textPrimary, fontWeight: 600 }}>{t.event?.title || "Event Ticket"}</div>
-                <div style={{ fontSize: 10, color: THEME.textMuted, ...CSS.mono }}>TKT-NX-{t.id} · {t.status}</div>
+                <div style={{ fontSize: 10, color: THEME.textMuted, ...CSS.mono }}>TKT-NX-{t.id} · {t.status.replace("_", " ")}</div>
               </div>
-              <Badge variant={t.status === "bound" ? "success" : "warning"}>
-                {t.status}
+              <Badge variant={statusConfig[t.status]?.variant || "warning"}>
+                {statusConfig[t.status]?.label || t.status}
               </Badge>
               <div style={{ display: "flex", gap: 6 }}>
                 {t.status === "unassigned" && (
@@ -238,6 +236,9 @@ export function UserDashboard() {
                 )}
                 {(t.status === "unassigned" || t.status === "bound") && (
                   <Button variant="ghost" style={{ fontSize: 9, padding: "4px 8px" }} onClick={() => setTransferTicket(t)}>Transfer</Button>
+                )}
+                {t.status === "pending_verification" && (
+                  <span style={{ fontSize: 9, color: THEME.textMuted, fontStyle: "italic", padding: "4px 8px" }}>Agent Reviewing...</span>
                 )}
               </div>
             </div>

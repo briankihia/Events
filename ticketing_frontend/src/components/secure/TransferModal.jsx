@@ -9,6 +9,8 @@ export function TransferModal({ ticket, onClose, onTransfer }) {
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState("");
 
+  const [isPendingVerification, setIsPendingVerification] = useState(false);
+
   const handleSubmit = async (e) => {
     e.preventDefault();
     if (!email) {
@@ -19,8 +21,12 @@ export function TransferModal({ ticket, onClose, onTransfer }) {
     setIsLoading(true);
     setError("");
     try {
-      await onTransfer(ticket.id, email);
-      onClose();
+      const response = await onTransfer(ticket.id, email);
+      if (response.data.status === "pending_verification") {
+        setIsPendingVerification(true);
+      } else {
+        onClose();
+      }
     } catch (err) {
       setError(err.response?.data?.detail || "Transfer failed. Please check the email and try again.");
     } finally {
@@ -28,22 +34,54 @@ export function TransferModal({ ticket, onClose, onTransfer }) {
     }
   };
 
+  if (isPendingVerification) {
+    return (
+      <div style={{
+        position: "fixed", inset: 0, zIndex: 300,
+        background: "rgba(0,0,0,0.85)", backdropFilter: "blur(8px)",
+        display: "flex", alignItems: "center", justifyContent: "center", padding: 20,
+      }} onClick={onClose}>
+        <div onClick={e => e.stopPropagation()} style={{
+          width: "100%", maxWidth: 400,
+          background: THEME.charcoal,
+          border: `1px solid ${THEME.goldBorder}`,
+          borderRadius: 16, padding: 30, textAlign: "center", display: "flex", flexDirection: "column", gap: 20
+        }}>
+          <div style={{ fontSize: 40 }}>⏳</div>
+          <div>
+            <div style={{ fontSize: 18, fontWeight: 700, color: THEME.textPrimary }}>Verification Required</div>
+            <div style={{ fontSize: 12, color: THEME.textSecondary, marginTop: 8, lineHeight: 1.6 }}>
+              You have reached the maximum of 2 transfers. We've automatically sent a verification request to an agent. 
+              Once approved, your ticket will be ready for transfer.
+            </div>
+          </div>
+          <div style={{ padding: "10px 14px", background: THEME.goldBg, borderRadius: 8, fontSize: 11, color: THEME.gold }}>
+            Status: Pending Agent Approval
+          </div>
+          <Button variant="solid" onClick={onClose} full>Got it, close</Button>
+        </div>
+      </div>
+    );
+  }
+
   return (
     <div style={{
       position: "fixed", inset: 0, zIndex: 300,
       background: "rgba(0,0,0,0.85)", backdropFilter: "blur(8px)",
-      display: "flex", alignItems: "center", justifyContent: "center", padding: 20,
+      display: "flex", alignItems: "center", justifyContent: "center", padding: "10px",
     }} onClick={onClose}>
       <div onClick={e => e.stopPropagation()} style={{
         width: "100%", maxWidth: 400,
+        maxHeight: "95vh", overflowY: "auto",
         background: THEME.charcoal,
         border: `1px solid ${THEME.glassBorder}`,
-        borderRadius: 16, overflow: "hidden",
+        borderRadius: 16, 
         display: "flex", flexDirection: "column",
       }}>
         <div style={{
-          padding: "18px 20px", borderBottom: `1px solid ${THEME.glassBorder}`,
+          padding: "16px 20px", borderBottom: `1px solid ${THEME.glassBorder}`,
           display: "flex", alignItems: "center", justifyContent: "space-between",
+          position: "sticky", top: 0, background: THEME.charcoal, zIndex: 10
         }}>
           <div style={{ fontSize: 15, fontWeight: 700, color: THEME.textPrimary }}>Transfer Ticket</div>
           <button onClick={onClose} style={{
@@ -67,7 +105,7 @@ export function TransferModal({ ticket, onClose, onTransfer }) {
               type="email"
               placeholder="friend@example.com"
               value={email}
-              onChange={(e) => setEmail(e.target.value)}
+              onChange={setEmail}
               disabled={isLoading}
               autoFocus
             />

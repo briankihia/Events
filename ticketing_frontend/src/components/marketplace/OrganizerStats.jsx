@@ -82,7 +82,11 @@ export function OrganizerStats() {
 
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
-      <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr 1fr", gap: 10 }}>
+      <div style={{ 
+        display: "grid", 
+        gridTemplateColumns: "repeat(auto-fit, minmax(240px, 1fr))", 
+        gap: 10 
+      }}>
         <StatCard
           label="Total Revenue" value={`KES ${fmt(S.total_revenue)}`}
           change={12} spark={S.sparkline || [0,0,0,0]} sparkColor={THEME.emerald}

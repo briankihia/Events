@@ -8,9 +8,11 @@ import api from "../../utils/api";
 import { useAuth } from "../../context/AuthContext";
 
 export function PurchaseModal({ event, onClose }) {
-  const [step, setStep] = useState(0); // 0=select 1=checkout 2=binding 3=done
+  const [step, setStep] = useState(0); // 0=select 1=checkout 2=payment 3=binding 4=done
   const [selectedTier, setSelectedTier] = useState(null);
   const [qty, setQty] = useState(1);
+  const [phone, setPhone] = useState("");
+  const [isProcessingPayment, setIsProcessingPayment] = useState(false);
   const [bindingProgress, setBindingProgress] = useState(0);
   const [bindingDone, setBindingDone] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
@@ -25,22 +27,33 @@ export function PurchaseModal({ event, onClose }) {
       return;
     }
 
-    setIsLoading(true);
+    if (!phone.match(/^(?:254|\+254|0)?(7|1)(?:[0-9]){8}$/)) {
+      setError("Please enter a valid M-Pesa phone number.");
+      return;
+    }
+
+    setIsProcessingPayment(true);
     setError("");
     try {
-      // For simplicity, we purchase one by one in this UI loop if qty > 1, 
-      // but usually the backend should handle bulk. Here we just do the first one to show the flow.
-      const response = await api.post(`/marketplace/purchase/${selectedTier.id}`);
+      // Simulate Payment
+      const response = await api.post(`/marketplace/purchase/${selectedTier.id}`, {
+        phone_number: phone
+      });
       setPurchasedTicket(response.data);
-      startBinding(response.data.id);
+      
+      // Delay to simulate "Payment Received"
+      setTimeout(() => {
+        setIsProcessingPayment(false);
+        startBinding(response.data.id);
+      }, 2000);
     } catch (err) {
-      setError(err.response?.data?.detail || "Purchase failed. Please try again.");
-      setIsLoading(false);
+      setError(err.response?.data?.detail || "Payment failed. Please try again.");
+      setIsProcessingPayment(false);
     }
   };
 
   const startBinding = async (ticketId) => {
-    setStep(2);
+    setStep(3);
     let p = 0;
     const interval = setInterval(() => {
       p += 5;
@@ -48,7 +61,6 @@ export function PurchaseModal({ event, onClose }) {
     }, 100);
 
     try {
-      // Mock hardware binding data
       const deviceUuid = btoa(navigator.userAgent).slice(0, 16);
       const biometricHash = "SHA256-" + Math.random().toString(36).slice(2);
 
@@ -63,30 +75,30 @@ export function PurchaseModal({ event, onClose }) {
     } catch (err) {
       clearInterval(interval);
       setError("Device binding failed. You can retry from your dashboard.");
-    } finally {
-      setIsLoading(false);
     }
   };
 
-  const steps = ["Select Tier", "Checkout", "Device Binding", "Done"];
+  const steps = ["Tier", "Checkout", "Payment", "Binding", "Done"];
 
   return (
     <div style={{
       position: "fixed", inset: 0, zIndex: 200,
       background: "rgba(0,0,0,0.85)", backdropFilter: "blur(8px)",
-      display: "flex", alignItems: "center", justifyContent: "center", padding: 20,
+      display: "flex", alignItems: "center", justifyContent: "center", padding: "10px",
     }} onClick={onClose}>
       <div onClick={e => e.stopPropagation()} style={{
         width: "100%", maxWidth: 500,
+        maxHeight: "95vh", overflowY: "auto",
         background: THEME.charcoal,
         border: `1px solid ${THEME.glassBorder}`,
-        borderRadius: 16, overflow: "hidden",
+        borderRadius: 16, 
         display: "flex", flexDirection: "column",
       }}>
         {/* Modal header */}
         <div style={{
-          padding: "18px 20px", borderBottom: `1px solid ${THEME.glassBorder}`,
+          padding: "16px 20px", borderBottom: `1px solid ${THEME.glassBorder}`,
           display: "flex", alignItems: "center", justifyContent: "space-between",
+          position: "sticky", top: 0, background: THEME.charcoal, zIndex: 10
         }}>
           <div>
             <div style={{ fontSize: 15, fontWeight: 700, color: THEME.textPrimary }}>{event.title}</div>
@@ -128,7 +140,7 @@ export function PurchaseModal({ event, onClose }) {
                     ...CSS.glassPanel, padding: "14px 16px", cursor: tier.sold_count < tier.capacity ? "pointer" : "not-allowed",
                     borderColor: selectedTier?.id === tier.id ? THEME.emerald : THEME.glassBorder,
                     background: selectedTier?.id === tier.id ? "rgba(16, 185, 129, 0.05)" : THEME.glass,
-                    opacity: tier.sold_count >= tier.capacity ? 0.5 : 1, transition: "all 0.15s",
+                    opacity: tier.sold_count >= tier.capacity ? 0.5 : 1, transition: "all 0.1s",
                     display: "flex", alignItems: "center", gap: 12,
                   }}>
                   <div style={{
@@ -162,7 +174,7 @@ export function PurchaseModal({ event, onClose }) {
                 {[
                   [`${selectedTier?.name} × ${qty}`, `KES ${((selectedTier?.price || 0) * qty).toLocaleString()}`],
                   ["Service Fee", `KES ${Math.round((selectedTier?.price || 0) * qty * 0.05).toLocaleString()}`],
-                  ["Biometric Binding", "Included"],
+                  ["Secure Binding", "Included"],
                 ].map(([k, v]) => (
                   <div key={k} style={{ display: "flex", justifyContent: "space-between" }}>
                     <span style={{ fontSize: 12, color: THEME.textSecondary }}>{k}</span>
@@ -177,19 +189,45 @@ export function PurchaseModal({ event, onClose }) {
                   </span>
                 </div>
               </div>
-              <div style={{
-                padding: "12px 14px", background: THEME.goldBg, border: `1px solid ${THEME.goldBorder}`,
-                borderRadius: 8, fontSize: 12, color: THEME.gold, lineHeight: 1.6,
-              }}>
-                ⚡ After payment, you will be prompted to <strong>register this device</strong> as your ticket key. This is a one-time, 15-second process.
-              </div>
-              <Button variant="solid" onClick={handlePurchase} disabled={isLoading} full style={{ fontSize: 14, padding: "14px" }}>
-                {isLoading ? "Processing..." : "Pay & Bind Device →"}
+              <Button variant="solid" onClick={() => setStep(2)} full style={{ fontSize: 14, padding: "14px" }}>
+                Confirm Order →
               </Button>
             </>
           )}
 
           {step === 2 && (
+            <div style={{ display: "flex", flexDirection: "column", gap: 20, alignItems: "center", padding: "10px 0" }}>
+              <div style={{ width: 60, height: 60, borderRadius: 15, background: "#00ac4e", display: "flex", alignItems: "center", justifyContent: "center", fontSize: 32 }}>📱</div>
+              <div style={{ textAlign: "center" }}>
+                <div style={{ fontSize: 18, fontWeight: 700, color: THEME.textPrimary }}>Lipa na Mpesa</div>
+                <div style={{ fontSize: 12, color: THEME.textSecondary, marginTop: 4 }}>Enter your M-Pesa number to receive the STK push</div>
+              </div>
+              
+              <div style={{ width: "100%" }}>
+                <SectionLabel>M-Pesa Number</SectionLabel>
+                <Input 
+                  placeholder="0712 345 678" 
+                  value={phone} 
+                  onChange={setPhone}
+                  disabled={isProcessingPayment}
+                  style={{ textAlign: "center", fontSize: 18, letterSpacing: 2 }}
+                />
+              </div>
+
+              <div style={{ ...CSS.glassPanel, padding: 12, width: "100%", background: "rgba(0,172,78,0.05)", borderColor: "rgba(0,172,78,0.2)" }}>
+                <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
+                  <span style={{ fontSize: 12, color: THEME.textSecondary }}>Amount to Pay</span>
+                  <span style={{ fontSize: 14, fontWeight: 700, color: "#00ac4e", ...CSS.mono }}>KES {Math.round((selectedTier?.price || 0) * qty * 1.05).toLocaleString()}</span>
+                </div>
+              </div>
+
+              <Button variant="emerald" onClick={handlePurchase} isLoading={isProcessingPayment} full style={{ height: 50 }}>
+                {isProcessingPayment ? "Check your phone..." : "Pay with M-Pesa"}
+              </Button>
+            </div>
+          )}
+
+          {step === 3 && (
             <div style={{ display: "flex", flexDirection: "column", alignItems: "center", gap: 20, padding: "20px 0" }}>
               <div style={{
                 width: 80, height: 80, borderRadius: 20,
@@ -206,8 +244,8 @@ export function PurchaseModal({ event, onClose }) {
                 </div>
                 <div style={{ fontSize: 12, color: THEME.textSecondary, lineHeight: 1.6, maxWidth: 300 }}>
                   {bindingDone
-                    ? "Your ticket is now permanently linked to this device's hardware UUID and biometric profile."
-                    : "We're cryptographically binding this ticket to your device's hardware fingerprint. This takes just a moment."}
+                    ? "Your ticket is now permanently linked to this device."
+                    : "Cryptographically binding this ticket to your device's hardware fingerprint."}
                 </div>
               </div>
               <div style={{ width: "100%", height: 4, borderRadius: 2, background: "rgba(255,255,255,0.06)" }}>
@@ -222,40 +260,23 @@ export function PurchaseModal({ event, onClose }) {
                 {bindingDone ? "100% Complete" : `${bindingProgress}% — Binding hardware UUID…`}
               </div>
               {bindingDone && (
-                <Button variant="emerald" onClick={() => setStep(3)} full>
-                  View My Tickets →
+                <Button variant="emerald" onClick={() => setStep(4)} full>
+                  Finalize Ticket →
                 </Button>
               )}
             </div>
           )}
 
-          {step === 3 && (
+          {step === 4 && (
             <div style={{ display: "flex", flexDirection: "column", alignItems: "center", gap: 16, padding: "16px 0" }}>
               <div style={{ fontSize: 40 }}>🎉</div>
               <div style={{ textAlign: "center" }}>
-                <div style={{ fontSize: 18, fontWeight: 700, color: THEME.textPrimary, ...CSS.display }}>You're In!</div>
+                <div style={{ fontSize: 18, fontWeight: 700, color: THEME.textPrimary, ...CSS.display }}>Success!</div>
                 <div style={{ fontSize: 12, color: THEME.textSecondary, marginTop: 6, lineHeight: 1.7 }}>
-                  Your ticket for <strong>{event.title}</strong> is now bound to this device.
-                  QR codes will unlock on the day of the event after biometric authentication.
+                  Payment received and device bound. Your ticket for <strong>{event.title}</strong> is ready.
                 </div>
               </div>
-              <div style={{
-                ...CSS.glassPanel, padding: "12px 16px", width: "100%", display: "flex", flexDirection: "column", gap: 6,
-                borderColor: THEME.emeraldBorder, background: THEME.emeraldBg,
-              }}>
-                {[
-                  ["Ticket ID", `TKT-NX-${purchasedTicket?.id}`],
-                  ["Device Bound", "This device (current)"],
-                  ["Entry Method", "Biometric + TOTP QR"],
-                  ["Transfers Remaining", "2 of 2"],
-                ].map(([k, v]) => (
-                  <div key={k} style={{ display: "flex", justifyContent: "space-between" }}>
-                    <span style={{ fontSize: 11, color: THEME.textMuted }}>{k}</span>
-                    <span style={{ fontSize: 11, color: THEME.textPrimary, ...CSS.mono }}>{v}</span>
-                  </div>
-                ))}
-              </div>
-              <Button variant="solid" onClick={onClose} full>Close</Button>
+              <Button variant="solid" onClick={onClose} full>Go to Dashboard</Button>
             </div>
           )}
         </div>

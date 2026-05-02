@@ -3,9 +3,10 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy import select
 from sqlalchemy.orm import selectinload
 from typing import List, Optional
+import asyncio
 from ..database import get_db
 from ..models import Event, TicketTier, Ticket, User, TicketStatus
-from ..schemas import EventResponse, TicketResponse
+from ..schemas import EventResponse, TicketResponse, TicketPurchaseRequest
 from .auth import get_current_user
 
 router = APIRouter()
@@ -33,6 +34,7 @@ async def get_event(event_id: int, db: AsyncSession = Depends(get_db)):
 @router.post("/purchase/{tier_id}", response_model=TicketResponse)
 async def purchase_ticket(
     tier_id: int, 
+    purchase_data: TicketPurchaseRequest,
     db: AsyncSession = Depends(get_db),
     current_user: User = Depends(get_current_user)
 ):
@@ -44,6 +46,10 @@ async def purchase_ticket(
     
     if tier.sold_count >= tier.capacity:
         raise HTTPException(status_code=400, detail="Ticket tier sold out")
+    
+    # Simulate M-Pesa Lipa na Mpesa Processing
+    # In a real app, we'd trigger the STK push here and wait for callback
+    await asyncio.sleep(2.0) 
     
     # Create ticket
     new_ticket = Ticket(
@@ -59,7 +65,7 @@ async def purchase_ticket(
     db.add(new_ticket)
     await db.commit()
     
-    # Reload with relationships to avoid lazy-loading issues during serialization
+    # Reload with relationships
     result = await db.execute(
         select(Ticket)
         .where(Ticket.id == new_ticket.id)

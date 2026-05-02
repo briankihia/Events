@@ -94,6 +94,10 @@ async def generate_qr(
         "expires_in": 30 # seconds
     }
 
+from ..models import Ticket, User, TicketStatus, UserRole, Event, KYCRequest
+
+# ...
+
 @router.post("/{ticket_id}/transfer")
 async def transfer_ticket(
     ticket_id: int,
@@ -101,18 +105,15 @@ async def transfer_ticket(
     db: AsyncSession = Depends(get_db),
     current_user: User = Depends(get_current_user)
 ):
-    result = await db.execute(select(Ticket).where(Ticket.id == ticket_id, Ticket.owner_id == current_user.id))
+    result = await db.execute(
+        select(Ticket)
+        .where(Ticket.id == ticket_id, Ticket.owner_id == current_user.id)
+        .options(selectinload(Ticket.event))
+    )
     ticket = result.scalar_one_or_none()
     
     if not ticket:
         raise HTTPException(status_code=404, detail="Ticket not found")
-    
-    # Logic: Max 2 transfers allowed before agent intervention
-    if ticket.transfer_count >= 2:
-        raise HTTPException(
-            status_code=403, 
-            detail="Transfer limit reached. Please contact an agent for manual verification."
-        )
     
     # Find recipient
     recip_result = await db.execute(select(User).where(User.email == transfer_data.recipient_email))
@@ -120,8 +121,27 @@ async def transfer_ticket(
     
     if not recipient:
         raise HTTPException(status_code=404, detail="Recipient user not found")
+
+    # Logic: If transfer count >= 2, trigger automated Agent Verification
+    if ticket.transfer_count >= 2:
+        # Create an automated KYC Request for the agent
+        kyc_req = KYCRequest(
+            user_id=current_user.id,
+            ticket_id=ticket.id,
+            reason=f"Transfer Limit Reached (Attempting transfer to {transfer_data.recipient_email})",
+            id_image_url="AUTOMATED_SYSTEM_CHECK", # Simulated
+            status="pending"
+        )
+        ticket.status = TicketStatus.PENDING_VERIFICATION
+        db.add(kyc_req)
+        await db.commit()
+        
+        return {
+            "message": "Transfer limit reached. An automated verification request has been sent to an agent.",
+            "status": "pending_verification"
+        }
     
-    # Transfer ownership
+    # Normal Transfer ownership
     ticket.owner_id = recipient.id
     ticket.transfer_count += 1
     ticket.status = TicketStatus.UNASSIGNED # New owner must re-bind
@@ -130,4 +150,8 @@ async def transfer_ticket(
     ticket.totp_secret = None
     
     await db.commit()
-    return {"message": "Ticket transferred successfully", "new_transfer_count": ticket.transfer_count}
+    return {
+        "message": "Ticket transferred successfully", 
+        "new_transfer_count": ticket.transfer_count,
+        "status": "success"
+    }

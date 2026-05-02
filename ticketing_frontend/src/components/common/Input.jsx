@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { THEME, CSS } from "../../constants/theme";
 
-export function Input({ label, placeholder, value, onChange, type = "text", hint, required, mono }) {
+export function Input({ label, placeholder, value, onChange, type = "text", hint, required, mono, style }) {
   const [focused, setFocused] = useState(false);
   
   return (
@@ -30,6 +30,7 @@ export function Input({ label, placeholder, value, onChange, type = "text", hint
           outline: "none",
           transition: "all 0.15s",
           width: "100%",
+          ...style
         }}
       />
       {hint && <span style={{ fontSize: 10, color: THEME.textMuted }}>{hint}</span>}

@@ -65,7 +65,7 @@ export function AgentDashboard() {
         {[
           { label: "In Queue", value: queue.length, color: THEME.gold },
           { label: "Cleared", value: resolved.length, color: THEME.emerald },
-          { label: "Urgent", value: queue.filter(t => t.transfer_count >= 2).length, color: THEME.red },
+          { label: "Urgent", value: queue.filter(req => req.ticket?.transfer_count >= 2).length, color: THEME.red },
         ].map((s) => (
           <div key={s.label} style={{ ...CSS.glassPanel, padding: "14px 16px" }}>
             <div style={{ fontSize: 10, color: THEME.textMuted, letterSpacing: "0.1em", textTransform: "uppercase", marginBottom: 4 }}>{s.label}</div>
@@ -83,12 +83,15 @@ export function AgentDashboard() {
           </div>
         ) : (
           <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
-            {queue.map((t) => {
-              const isUrgent = t.transfer_count >= 2;
+            {queue.map((req) => {
+              const ticket = req.ticket;
+              const user = req.user;
+              const isUrgent = ticket?.transfer_count >= 2;
+              
               return (
                 <div
-                  key={t.id}
-                  onClick={() => setSelectedUser(t)}
+                  key={req.id}
+                  onClick={() => setSelectedUser(req)}
                   style={{
                     ...CSS.glassPanel, padding: "13px 16px", display: "flex", alignItems: "center", gap: 12, cursor: "pointer",
                     borderColor: isUrgent ? THEME.redBorder : THEME.glassBorder,
@@ -100,16 +103,18 @@ export function AgentDashboard() {
                     border: `1px solid ${isUrgent ? "rgba(239, 68, 68, 0.2)" : THEME.emeraldBorder}`,
                     display: "flex", alignItems: "center", justifyContent: "center", fontSize: 12, fontWeight: 700, color: isUrgent ? "#ef4444" : THEME.emerald, flexShrink: 0
                   }}>
-                    {t.owner?.username?.slice(0, 2).toUpperCase() || "T"}
+                    {user?.email?.slice(0, 2).toUpperCase() || "T"}
                   </div>
                   <div style={{ flex: 1, minWidth: 0 }}>
-                    <div style={{ fontSize: 13, fontWeight: 500, color: THEME.textPrimary }}>User: {t.owner?.username}</div>
-                    <div style={{ fontSize: 11, color: THEME.textMuted }}>Ticket ID: TKT-NX-{t.id} · {t.transfer_count} transfers</div>
+                    <div style={{ fontSize: 13, fontWeight: 500, color: THEME.textPrimary }}>{user?.email}</div>
+                    <div style={{ fontSize: 10, color: THEME.textMuted, marginTop: 2 }}>
+                      {ticket?.event?.title} · TKT-NX-{ticket?.id}
+                    </div>
                   </div>
                   <div style={{ display: "flex", flexDirection: "column", alignItems: "flex-end", gap: 5 }}>
-                    <Badge variant={isUrgent ? "danger" : "info"}>{isUrgent ? "High Risk" : "Pending"}</Badge>
-                    <span style={{ fontSize: 10, color: THEME.textMuted, ...CSS.mono }}>
-                      Override Req
+                    <Badge variant={isUrgent ? "danger" : "info"}>{isUrgent ? "Limit Reached" : "Pending"}</Badge>
+                    <span style={{ fontSize: 9, color: THEME.textMuted, ...CSS.mono, textAlign: "right" }}>
+                      {req.reason.split(" ")[0]} ...
                     </span>
                   </div>
                 </div>
