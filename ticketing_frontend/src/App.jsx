@@ -210,7 +210,11 @@ function AppContent() {
         padding: "40px 24px",
         minHeight: "calc(100vh - 64px)"
       }}>
-        {activeView === "marketplace" && <MarketplaceDashboard />}
+        {activeView === "marketplace" && (
+          <MarketplaceDashboard 
+            onOpenAuth={() => setAuthModalOpen(true)} 
+          />
+        )}
         {activeView === "organizer" && <OrganizerDashboard />}
         {activeView === "tickets" && (
           <div style={{ maxWidth: 720, margin: "0 auto" }}>
