@@ -4,12 +4,19 @@ from .database import engine, Base, get_db
 from .routers import auth, organizer, marketplace, tickets, agent
 import uvicorn
 
+import os
+from dotenv import load_dotenv
+
+load_dotenv()
+
 app = FastAPI(title="Nexus-Secure API", version="1.0.0")
 
 # CORS configuration
+CORS_ORIGINS = os.getenv("CORS_ORIGINS", "http://localhost:5173").split(",")
+
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["http://localhost:5173"], # Specifically allow React frontend
+    allow_origins=CORS_ORIGINS,
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],
