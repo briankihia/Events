@@ -232,12 +232,14 @@ export function UserDashboard() {
               <Badge variant={t.status === "bound" ? "success" : "warning"}>
                 {t.status}
               </Badge>
-              {t.status === "unassigned" && (
-                <div style={{ display: "flex", gap: 6 }}>
+              <div style={{ display: "flex", gap: 6 }}>
+                {t.status === "unassigned" && (
                   <Button variant="ghost" style={{ fontSize: 9, padding: "4px 8px" }} onClick={() => handleBindTicket(t.id)}>Bind</Button>
+                )}
+                {(t.status === "unassigned" || t.status === "bound") && (
                   <Button variant="ghost" style={{ fontSize: 9, padding: "4px 8px" }} onClick={() => setTransferTicket(t)}>Transfer</Button>
-                </div>
-              )}
+                )}
+              </div>
             </div>
           ))}
           {tickets.length === 0 && (

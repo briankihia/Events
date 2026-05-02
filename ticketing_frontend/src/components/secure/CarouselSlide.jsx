@@ -111,8 +111,8 @@ export function CarouselSlide({ ticket, index, total, onBind, onTransfer }) {
         )}
       </div>
 
-      {ticket.status === "unassigned" && (
-        <div style={{ display: "flex", gap: 8 }}>
+      <div style={{ display: "flex", gap: 8 }}>
+        {ticket.status === "unassigned" && (
           <Button 
             variant="emerald" 
             style={{ flex: 1, fontSize: 11 }}
@@ -120,6 +120,8 @@ export function CarouselSlide({ ticket, index, total, onBind, onTransfer }) {
           >
             Bind to this Device
           </Button>
+        )}
+        {(ticket.status === "unassigned" || ticket.status === "bound") && (
           <Button 
             variant="gold" 
             style={{ flex: 1, fontSize: 11 }}
@@ -127,8 +129,8 @@ export function CarouselSlide({ ticket, index, total, onBind, onTransfer }) {
           >
             Transfer Ticket
           </Button>
-        </div>
-      )}
+        )}
+      </div>
     </div>
   );
 }
