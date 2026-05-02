@@ -63,92 +63,92 @@ export function MarketplaceDashboard({ onOpenAuth }) {
     setSelectedEvent(event);
   };
 
-  if (viewedEvent) {
-    return (
-      <EventDetails 
-        event={viewedEvent} 
-        onBack={() => setViewedEvent(null)} 
-        onBuy={handleBuy}
-      />
-    );
-  }
-
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: 32 }}>
-      {/* Hero Section */}
-      <div style={{ 
-        padding: "clamp(20px, 5vw, 40px) 0", 
-        borderBottom: `1px solid ${THEME.glassBorder}`,
-        display: "flex",
-        flexDirection: "column",
-        gap: 16
-      }}>
-        <div className="hero-title" style={{ 
-          fontSize: 48, 
-          fontWeight: 800, 
-          color: THEME.textPrimary, 
-          ...CSS.display, 
-          letterSpacing: "-0.04em",
-          lineHeight: 1.1
-        }}>
-          Secure the <span style={{ color: THEME.emerald }}>Future</span> of Live Events.
-        </div>
-        <div style={{ fontSize: "clamp(14px, 2vw, 16px)", color: THEME.textSecondary, maxWidth: 500, lineHeight: 1.6 }}>
-          Nexus Secure Protocol ensures every ticket is bound to your device. 
-          Zero fraud. Zero scalping. Just pure experience.
-        </div>
-      </div>
-
-      {/* Categories & Filter */}
-      <div style={{ display: "flex", alignItems: "center", gap: 8, overflowX: "auto", paddingBottom: 8 }}>
-        {CATEGORIES.map(c => (
-          <button
-            key={c}
-            onClick={() => setFilter(c)}
-            style={{
-              padding: "8px 16px",
-              borderRadius: 20,
-              background: filter === c ? THEME.emeraldBg : THEME.glass,
-              border: `1px solid ${filter === c ? THEME.emeraldBorder : THEME.glassBorder}`,
-              color: filter === c ? THEME.emerald : THEME.textSecondary,
-              fontSize: 12,
-              fontWeight: 600,
-              cursor: "pointer",
-              whiteSpace: "nowrap",
-              transition: "all 0.2s"
-            }}
-          >
-            {c}
-          </button>
-        ))}
-      </div>
-
-      {/* Event Grid */}
-      {isLoading ? (
-        <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(300px, 1fr))", gap: 24 }}>
-          {[1, 2, 3].map(i => (
-            <div key={i} style={{ height: 400, background: THEME.surface, borderRadius: 24, animation: "pulse 1.5s infinite" }} />
-          ))}
-        </div>
-      ) : error ? (
-        <div style={{ padding: 40, textAlign: "center", color: "#ef4444" }}>{error}</div>
-      ) : events.length === 0 ? (
-        <div style={{ padding: 40, textAlign: "center", color: THEME.textMuted }}>No events found.</div>
+      {viewedEvent ? (
+        <EventDetails 
+          event={viewedEvent} 
+          onBack={() => setViewedEvent(null)} 
+          onBuy={handleBuy}
+        />
       ) : (
-        <div style={{ 
-          display: "grid", 
-          gridTemplateColumns: "repeat(auto-fill, minmax(300px, 1fr))", 
-          gap: 24 
-        }}>
-          {events.map(event => (
-            <EventCard 
-              key={event.id} 
-              event={event} 
-              onBuy={() => handleBuy(event)}
-              onClick={() => setViewedEvent(event)}
-            />
-          ))}
-        </div>
+        <>
+          {/* Hero Section */}
+          <div style={{ 
+            padding: "clamp(20px, 5vw, 40px) 0", 
+            borderBottom: `1px solid ${THEME.glassBorder}`,
+            display: "flex",
+            flexDirection: "column",
+            gap: 16
+          }}>
+            <div className="hero-title" style={{ 
+              fontSize: 48, 
+              fontWeight: 800, 
+              color: THEME.textPrimary, 
+              ...CSS.display, 
+              letterSpacing: "-0.04em",
+              lineHeight: 1.1
+            }}>
+              Secure the <span style={{ color: THEME.emerald }}>Future</span> of Live Events.
+            </div>
+            <div style={{ fontSize: "clamp(14px, 2vw, 16px)", color: THEME.textSecondary, maxWidth: 500, lineHeight: 1.6 }}>
+              Nexus Secure Protocol ensures every ticket is bound to your device. 
+              Zero fraud. Zero scalping. Just pure experience.
+            </div>
+          </div>
+
+          {/* Categories & Filter */}
+          <div style={{ display: "flex", alignItems: "center", gap: 8, overflowX: "auto", paddingBottom: 8 }}>
+            {CATEGORIES.map(c => (
+              <button
+                key={c}
+                onClick={() => setFilter(c)}
+                style={{
+                  padding: "8px 16px",
+                  borderRadius: 20,
+                  background: filter === c ? THEME.emeraldBg : THEME.glass,
+                  border: `1px solid ${filter === c ? THEME.emeraldBorder : THEME.glassBorder}`,
+                  color: filter === c ? THEME.emerald : THEME.textSecondary,
+                  fontSize: 12,
+                  fontWeight: 600,
+                  cursor: "pointer",
+                  whiteSpace: "nowrap",
+                  transition: "all 0.2s"
+                }}
+              >
+                {c}
+              </button>
+            ))}
+          </div>
+
+          {/* Event Grid */}
+          {isLoading ? (
+            <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(300px, 1fr))", gap: 24 }}>
+              {[1, 2, 3].map(i => (
+                <div key={i} style={{ height: 400, background: THEME.surface, borderRadius: 24, animation: "pulse 1.5s infinite" }} />
+              ))}
+            </div>
+          ) : error ? (
+            <div style={{ padding: 40, textAlign: "center", color: "#ef4444" }}>{error}</div>
+          ) : events.length === 0 ? (
+            <div style={{ padding: 40, textAlign: "center", color: THEME.textMuted }}>No events found.</div>
+          ) : (
+            <div style={{ 
+              display: "grid", 
+              gridTemplateColumns: "repeat(auto-fill, minmax(300px, 1fr))", 
+              gap: 24 
+            }}>
+              {events.map(event => (
+                <EventCard 
+                  key={event.id} 
+                  event={event} 
+                  onBuy={() => handleBuy(event)}
+                  onClick={() => setViewedEvent(event)}
+                />
+              ))}
+            </div>
+          )}
+        </>
       )}
 
       {/* Purchase Modal */}
