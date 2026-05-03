@@ -22,6 +22,14 @@ export function UserDashboard() {
   const [isBinding, setIsBinding] = useState(false);
   const [bindingProgress, setBindingProgress] = useState(0);
   const [bindingTicketId, setBindingTicketId] = useState(null);
+  const [selectedTicketForQR, setSelectedTicketForQR] = useState(null);
+  const [now, setNow] = useState(new Date());
+
+  // Update clock for countdown
+  useEffect(() => {
+    const t = setInterval(() => setNow(new Date()), 1000);
+    return () => clearInterval(t);
+  }, []);
 
   // Transfer State
   const [transferTicket, setTransferTicket] = useState(null);
@@ -89,30 +97,47 @@ export function UserDashboard() {
   };
 
   const handleBioSuccess = useCallback(async () => {
-    const boundTickets = tickets.filter(t => t.status === "bound");
-    const codes = {};
+    if (!selectedTicketForQR) return;
     
-    for (const ticket of boundTickets) {
-      try {
-        // 1. Get challenge from server
-        const challengeRes = await api.get(`/tickets/${ticket.id}/challenge`);
-        const challenge = challengeRes.data.challenge;
+    const ticket = selectedTicketForQR;
+    try {
+      // 1. Get challenge from server
+      const challengeRes = await api.get(`/tickets/${ticket.id}/challenge`);
+      const challenge = challengeRes.data.challenge;
 
-        // 2. Sign with Hardware Key
-        const signatureData = await signChallenge(ticket.credential_id, challenge);
+      // 2. Sign with Hardware Key
+      const signatureData = await signChallenge(ticket.credential_id, challenge);
 
-        // 3. Verify and generate QR
-        const res = await api.post(`/tickets/${ticket.id}/generate-qr`, signatureData);
-        codes[ticket.id] = res.data;
-      } catch (err) {
-        console.error(`Failed to generate QR for ticket ${ticket.id}`, err);
-        alert(`Hardware verification failed for ticket ${ticket.id}. Make sure you are using the correct device.`);
-      }
+      // 3. Verify and generate QR
+      const res = await api.post(`/tickets/${ticket.id}/generate-qr`, signatureData);
+      
+      setQrCodes(prev => ({ ...prev, [ticket.id]: res.data }));
+      setShowCarousel(true);
+    } catch (err) {
+      console.error(`Failed to generate QR for ticket ${ticket.id}`, err);
+      alert(`Hardware verification failed. Make sure you are using the correct device bound to this ticket.`);
     }
+  }, [selectedTicketForQR]);
+
+  const getCountdown = (eventDate) => {
+    const diff = new Date(eventDate) - now;
+    if (diff <= 0) return "EVENT LIVE";
     
-    setQrCodes(codes);
-    setShowCarousel(true);
-  }, [tickets]);
+    const days = Math.floor(diff / (1000 * 60 * 60 * 24));
+    const hours = Math.floor((diff % (1000 * 60 * 60 * 24)) / (1000 * 60 * 60));
+    const mins = Math.floor((diff % (1000 * 60 * 60)) / (1000 * 60));
+    const secs = Math.floor((diff % (1000 * 60)) / 1000);
+    
+    return `${days}d ${hours}h ${mins}m ${secs}s`;
+  };
+
+  const isEventDay = (eventDate) => {
+    const d1 = new Date(eventDate);
+    const d2 = now;
+    return d1.getFullYear() === d2.getFullYear() &&
+           d1.getMonth() === d2.getMonth() &&
+           d1.getDate() === d2.getDate();
+  };
 
   const prev = () => setCarouselIndex((i) => Math.max(0, i - 1));
   const next = () => setCarouselIndex((i) => Math.min(tickets.length - 1, i + 1));
@@ -179,47 +204,87 @@ export function UserDashboard() {
         </div>
       </div>
 
-      {boundTickets.length > 0 && !showCarousel ? (
-        <div style={{ ...CSS.glassPanel, padding: "28px 22px", display: "flex", flexDirection: "column", alignItems: "center", gap: 20 }}>
-          <div style={{ textAlign: "center" }}>
-            <div style={{ fontSize: 15, fontWeight: 600, color: THEME.textPrimary, marginBottom: 4 }}>Secure QR Carousel</div>
-            <div style={{ fontSize: 12, color: THEME.textSecondary, maxWidth: 300, lineHeight: 1.6 }}>
-              Unlock your {boundTickets.length} hardware-bound tickets with biometrics.
+      {/* Next Event Countdown */}
+      {tickets.length > 0 && (
+        <div style={{ 
+          ...CSS.glassPanel, 
+          padding: "24px", 
+          background: "linear-gradient(135deg, rgba(16, 185, 129, 0.1) 0%, rgba(10, 10, 10, 0.4) 100%)",
+          border: `1px solid ${THEME.emerald}44`,
+          display: "flex",
+          justifyContent: "space-between",
+          alignItems: "center"
+        }}>
+          <div>
+            <div style={{ fontSize: 10, color: THEME.emerald, fontWeight: 800, letterSpacing: "0.1em", textTransform: "uppercase", marginBottom: 8 }}>
+              Next Protocol Activation
+            </div>
+            <div style={{ fontSize: 18, fontWeight: 700, color: THEME.textPrimary }}>
+              {tickets.sort((a, b) => new Date(a.event.date) - new Date(b.event.date))[0]?.event.title}
+            </div>
+            <div style={{ fontSize: 13, color: THEME.textSecondary, marginTop: 4 }}>
+              {tickets.sort((a, b) => new Date(a.event.date) - new Date(b.event.date))[0]?.event.venue}
             </div>
           </div>
-          <BiometricScanner onSuccess={handleBioSuccess} />
-          <div style={{ display: "flex", alignItems: "center", gap: 8, padding: "8px 14px", background: THEME.goldBg, border: `1px solid ${THEME.goldBorder}`, borderRadius: 8 }}>
-            <span style={{ fontSize: 11, color: THEME.gold }}>QR codes are short-lived TOTP tokens.</span>
+          <div style={{ textAlign: "right" }}>
+            <div style={{ fontSize: 24, fontWeight: 800, color: THEME.textPrimary, ...CSS.mono }}>
+              {getCountdown(tickets.sort((a, b) => new Date(a.event.date) - new Date(b.event.date))[0]?.event.date)}
+            </div>
+            <div style={{ fontSize: 10, color: THEME.textMuted, marginTop: 4 }}>T-MINUS TO ENTRY</div>
           </div>
         </div>
-      ) : showCarousel ? (
-        <div style={{ ...CSS.glassPanel, padding: "20px 22px" }}>
-          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 16 }}>
+      )}
+
+      {selectedTicketForQR && !showCarousel && (
+        <div style={{
+          position: "fixed", inset: 0, zIndex: 1000,
+          background: "rgba(0,0,0,0.85)", backdropFilter: "blur(12px)",
+          display: "flex", alignItems: "center", justifyContent: "center", padding: 20
+        }}>
+          <div style={{ ...CSS.glassPanel, maxWidth: 400, width: "100%", padding: 32, textAlign: "center", display: "flex", flexDirection: "column", gap: 24 }}>
             <div>
-              <div style={{ fontSize: 13, fontWeight: 600, color: THEME.emerald }}>✓ Identity Verified</div>
-              <div style={{ fontSize: 11, color: THEME.textMuted }}>Swipe to present each ticket</div>
+              <div style={{ fontSize: 13, color: THEME.emerald, fontWeight: 700, letterSpacing: "0.1em", marginBottom: 8 }}>BIOMETRIC VERIFICATION</div>
+              <div style={{ fontSize: 20, fontWeight: 800, color: THEME.textPrimary }}>{selectedTicketForQR.event.title}</div>
+              <div style={{ fontSize: 13, color: THEME.textSecondary, marginTop: 6 }}>Present your hardware key and scan biometrics to unlock your entry pass.</div>
             </div>
-            <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
-              <div style={{ display: "flex", gap: 4 }}>
-                <Button variant="ghost" onClick={prev} disabled={carouselIndex === 0}>‹</Button>
-                <Button variant="ghost" onClick={next} disabled={carouselIndex === tickets.length - 1}>›</Button>
-              </div>
-            </div>
+            
+            <BiometricScanner onSuccess={handleBioSuccess} />
+            
+            <Button variant="ghost" onClick={() => setSelectedTicketForQR(null)}>Cancel Activation</Button>
           </div>
-          <div style={{ position: "relative", overflow: "hidden" }}>
+        </div>
+      )}
+
+      {showCarousel && (
+        <div style={{
+          position: "fixed", inset: 0, zIndex: 1000,
+          background: "rgba(0,0,0,0.9)", backdropFilter: "blur(20px)",
+          display: "flex", alignItems: "center", justifyContent: "center", padding: 20
+        }}>
+          <div style={{ maxWidth: 400, width: "100%", display: "flex", flexDirection: "column", gap: 20 }}>
+            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
+              <div style={{ fontSize: 13, fontWeight: 700, color: THEME.emerald }}>✓ ENTRY PASS ACTIVE</div>
+              <Button variant="ghost" onClick={() => { setShowCarousel(false); setSelectedTicketForQR(null); }} style={{ padding: "4px 12px" }}>Close</Button>
+            </div>
+            
             <CarouselSlide
               ticket={{
-                ...tickets[carouselIndex],
-                qrData: qrCodes[tickets[carouselIndex]?.id]?.qr_code_data
+                ...selectedTicketForQR,
+                qrData: qrCodes[selectedTicketForQR?.id]?.qr_code_data
               }}
-              index={carouselIndex}
-              total={tickets.length}
+              index={0}
+              total={1}
               onBind={handleBindTicket}
               onTransfer={setTransferTicket}
             />
+            
+            <div style={{ fontSize: 11, color: THEME.textMuted, textAlign: "center", lineHeight: 1.6 }}>
+              This pass is dynamic. Do not screenshot. <br/>
+              The QR code will automatically refresh.
+            </div>
           </div>
         </div>
-      ) : null}
+      )}
 
       <div>
         <SectionLabel>All Tickets</SectionLabel>
@@ -242,8 +307,17 @@ export function UserDashboard() {
                 {statusConfig[t.status]?.label || t.status}
               </Badge>
               <div style={{ display: "flex", gap: 6 }}>
+                {t.status === "bound" && (
+                  <Button 
+                    variant={isEventDay(t.event.date) ? "emerald" : "ghost"} 
+                    style={{ fontSize: 9, padding: "4px 8px", opacity: isEventDay(t.event.date) ? 1 : 0.6 }} 
+                    onClick={() => isEventDay(t.event.date) ? setSelectedTicketForQR(t) : alert("Protocol Locked: This ticket can only be activated on the day of the event.")}
+                  >
+                    {isEventDay(t.event.date) ? "View Entry Pass" : "Locked Until Event"}
+                  </Button>
+                )}
                 {t.status === "unassigned" && (
-                  <Button variant="ghost" style={{ fontSize: 9, padding: "4px 8px" }} onClick={() => handleBindTicket(t.id)}>Bind</Button>
+                  <Button variant="ghost" style={{ fontSize: 9, padding: "4px 8px" }} onClick={() => handleBindTicket(t.id)}>Bind Device</Button>
                 )}
                 {(t.status === "unassigned" || t.status === "bound") && (
                   <Button variant="ghost" style={{ fontSize: 9, padding: "4px 8px" }} onClick={() => setTransferTicket(t)}>Transfer</Button>
