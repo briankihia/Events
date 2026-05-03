@@ -205,35 +205,78 @@ export function UserDashboard() {
       </div>
 
       {/* Next Event Countdown */}
-      {tickets.length > 0 && (
-        <div style={{ 
-          ...CSS.glassPanel, 
-          padding: "24px", 
-          background: "linear-gradient(135deg, rgba(16, 185, 129, 0.1) 0%, rgba(10, 10, 10, 0.4) 100%)",
-          border: `1px solid ${THEME.emerald}44`,
-          display: "flex",
-          justifyContent: "space-between",
-          alignItems: "center"
-        }}>
-          <div>
-            <div style={{ fontSize: 10, color: THEME.emerald, fontWeight: 800, letterSpacing: "0.1em", textTransform: "uppercase", marginBottom: 8 }}>
-              Next Protocol Activation
+      {tickets.length > 0 && (() => {
+        const sorted = [...tickets].sort((a, b) => new Date(a.event.date) - new Date(b.event.date));
+        const nextTicket = sorted.find(t => new Date(t.event.date) > now) || sorted[0];
+        
+        return (
+          <div style={{ 
+            ...CSS.glassPanel, 
+            padding: "24px", 
+            background: "linear-gradient(135deg, rgba(16, 185, 129, 0.15) 0%, rgba(10, 10, 10, 0.6) 100%)",
+            border: `1px solid ${THEME.emerald}66`,
+            display: "flex",
+            flexDirection: "column",
+            gap: 20
+          }}>
+            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start" }}>
+              <div>
+                <div style={{ fontSize: 10, color: THEME.emerald, fontWeight: 800, letterSpacing: "0.15em", textTransform: "uppercase", marginBottom: 8 }}>
+                  Upcoming Protocol Activation
+                </div>
+                <div style={{ fontSize: 22, fontWeight: 800, color: THEME.textPrimary, ...CSS.display }}>
+                  {nextTicket.event.title}
+                </div>
+                <div style={{ fontSize: 13, color: THEME.textSecondary, marginTop: 4 }}>
+                  {nextTicket.event.venue}
+                </div>
+              </div>
+              <Badge variant="success">Hardware Linked</Badge>
             </div>
-            <div style={{ fontSize: 18, fontWeight: 700, color: THEME.textPrimary }}>
-              {tickets.sort((a, b) => new Date(a.event.date) - new Date(b.event.date))[0]?.event.title}
-            </div>
-            <div style={{ fontSize: 13, color: THEME.textSecondary, marginTop: 4 }}>
-              {tickets.sort((a, b) => new Date(a.event.date) - new Date(b.event.date))[0]?.event.venue}
+
+            <div style={{ 
+              background: "rgba(0,0,0,0.3)", 
+              padding: "16px 20px", 
+              borderRadius: 12, 
+              border: `1px solid ${THEME.glassBorder}`,
+              display: "flex",
+              justifyContent: "center",
+              gap: 24
+            }}>
+              {(() => {
+                const diff = new Date(nextTicket.event.date) - now;
+                const isPast = diff <= 0;
+                const absDiff = Math.abs(diff);
+                
+                const days = Math.floor(absDiff / (1000 * 60 * 60 * 24));
+                const hours = Math.floor((absDiff % (1000 * 60 * 60 * 24)) / (1000 * 60 * 60));
+                const mins = Math.floor((absDiff % (1000 * 60 * 60)) / (1000 * 60));
+                const secs = Math.floor((absDiff % (1000 * 60)) / 1000);
+
+                return [
+                  { val: days, label: "DAYS" },
+                  { val: hours, label: "HRS" },
+                  { val: mins, label: "MIN" },
+                  { val: secs, label: "SEC" }
+                ].map(unit => (
+                  <div key={unit.label} style={{ textAlign: "center" }}>
+                    <div style={{ 
+                      fontSize: 32, 
+                      fontWeight: 800, 
+                      color: isPast ? THEME.emerald : THEME.textPrimary, 
+                      ...CSS.mono,
+                      lineHeight: 1
+                    }}>
+                      {unit.val.toString().padStart(2, '0')}
+                    </div>
+                    <div style={{ fontSize: 9, color: THEME.textMuted, marginTop: 6, letterSpacing: "0.1em" }}>{unit.label}</div>
+                  </div>
+                ));
+              })()}
             </div>
           </div>
-          <div style={{ textAlign: "right" }}>
-            <div style={{ fontSize: 24, fontWeight: 800, color: THEME.textPrimary, ...CSS.mono }}>
-              {getCountdown(tickets.sort((a, b) => new Date(a.event.date) - new Date(b.event.date))[0]?.event.date)}
-            </div>
-            <div style={{ fontSize: 10, color: THEME.textMuted, marginTop: 4 }}>T-MINUS TO ENTRY</div>
-          </div>
-        </div>
-      )}
+        );
+      })()}
 
       {selectedTicketForQR && !showCarousel && (
         <div style={{
