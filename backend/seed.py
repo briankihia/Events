@@ -6,8 +6,8 @@ from sqlalchemy import select
 import bcrypt
 import anyio
 
-from .database import engine, Base, AsyncSessionLocal
-from .models import User, UserRole, Event, TicketTier, Ticket, TicketStatus
+from database import engine, Base, AsyncSessionLocal
+from models import User, UserRole, Event, TicketTier, Ticket, TicketStatus
 
 async def get_password_hash(password: str) -> str:
     def hash_task():

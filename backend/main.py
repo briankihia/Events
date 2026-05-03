@@ -1,7 +1,7 @@
 from fastapi import FastAPI, Depends, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
-from .database import engine, Base, get_db
-from .routers import auth, organizer, marketplace, tickets, agent
+from database import engine, Base, get_db
+from routers import auth, organizer, marketplace, tickets, agent
 import uvicorn
 
 import os
@@ -40,4 +40,4 @@ app.include_router(tickets.router, prefix="/api/tickets", tags=["Tickets"])
 app.include_router(agent.router, prefix="/api/agent", tags=["Agent"])
 
 if __name__ == "__main__":
-    uvicorn.run("backend.main:app", host="0.0.0.0", port=8000, reload=True)
+    uvicorn.run("main:app", host="0.0.0.0", port=8000, reload=True)

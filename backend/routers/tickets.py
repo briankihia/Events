@@ -7,10 +7,10 @@ import pyotp
 import hashlib
 import secrets
 import base64
-from ..database import get_db
-from ..models import Ticket, User, TicketStatus, UserRole, Event
-from ..schemas import TicketResponse, TicketBind, TicketTransfer, TicketVerify
-from .auth import get_current_user
+from database import get_db
+from models import Ticket, User, TicketStatus, UserRole, Event
+from schemas import TicketResponse, TicketBind, TicketTransfer, TicketVerify
+from routers.auth import get_current_user
 
 router = APIRouter()
 
