@@ -7,6 +7,8 @@ import { BiometricScanner } from "./BiometricScanner";
 import { CarouselSlide } from "./CarouselSlide";
 import { TransferModal } from "./TransferModal";
 import api from "../../utils/api";
+import { registerHardwareKey, signChallenge } from "../../utils/webauthn";
+import { useAuth } from "../../context/AuthContext";
 
 export function UserDashboard() {
   const [tickets, setTickets] = useState([]);
@@ -23,6 +25,8 @@ export function UserDashboard() {
 
   // Transfer State
   const [transferTicket, setTransferTicket] = useState(null);
+
+  const { user } = useAuth();
 
   const fetchTickets = async () => {
     setIsLoading(true);
@@ -53,11 +57,12 @@ export function UserDashboard() {
     }, 100);
 
     try {
-      const deviceUuid = btoa(navigator.userAgent).slice(0, 16);
-      const biometricHash = "SHA256-" + Math.random().toString(36).slice(2);
+      const hardwareCred = await registerHardwareKey(user);
+      const biometricHash = "BIO-RSA-" + Math.random().toString(36).slice(2);
 
       await api.post(`/tickets/${ticketId}/bind`, {
-        device_uuid: deviceUuid,
+        credential_id: hardwareCred.credential_id,
+        public_key: hardwareCred.public_key,
         biometric_hash: biometricHash
       });
 
@@ -89,13 +94,19 @@ export function UserDashboard() {
     
     for (const ticket of boundTickets) {
       try {
-        const res = await api.post(`/tickets/${ticket.id}/generate-qr`, {
-          biometric_success: true,
-          device_uuid: btoa(navigator.userAgent).slice(0, 16)
-        });
+        // 1. Get challenge from server
+        const challengeRes = await api.get(`/tickets/${ticket.id}/challenge`);
+        const challenge = challengeRes.data.challenge;
+
+        // 2. Sign with Hardware Key
+        const signatureData = await signChallenge(ticket.credential_id, challenge);
+
+        // 3. Verify and generate QR
+        const res = await api.post(`/tickets/${ticket.id}/generate-qr`, signatureData);
         codes[ticket.id] = res.data;
       } catch (err) {
         console.error(`Failed to generate QR for ticket ${ticket.id}`, err);
+        alert(`Hardware verification failed for ticket ${ticket.id}. Make sure you are using the correct device.`);
       }
     }
     

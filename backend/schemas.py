@@ -71,7 +71,7 @@ class TicketResponse(BaseModel):
     tier_id: int
     status: TicketStatus
     purchase_date: datetime
-    device_uuid: Optional[str] = None
+    credential_id: Optional[str] = None
     transfer_count: int
     event: Optional[EventResponse] = None
 
@@ -79,11 +79,18 @@ class TicketResponse(BaseModel):
         from_attributes = True
 
 class TicketBind(BaseModel):
-    device_uuid: str
-    biometric_hash: str
+    credential_id: str
+    public_key: str
+    biometric_hash: Optional[str] = None
 
 class TicketTransfer(BaseModel):
     recipient_email: EmailStr
+
+class TicketVerify(BaseModel):
+    challenge: str
+    signature: str
+    client_data_json: str
+    authenticator_data: str
 
 # KYC Schemas
 class KYCRequestCreate(BaseModel):

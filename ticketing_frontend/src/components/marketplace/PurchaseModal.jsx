@@ -6,6 +6,7 @@ import { SectionLabel } from "../common/SectionLabel";
 import { Divider } from "../common/Divider";
 import api from "../../utils/api";
 import { useAuth } from "../../context/AuthContext";
+import { registerHardwareKey } from "../../utils/webauthn";
 
 export function PurchaseModal({ event, onClose }) {
   const [step, setStep] = useState(0); // 0=select 1=checkout 2=payment 3=binding 4=done
@@ -61,11 +62,12 @@ export function PurchaseModal({ event, onClose }) {
     }, 100);
 
     try {
-      const deviceUuid = btoa(navigator.userAgent).slice(0, 16);
-      const biometricHash = "SHA256-" + Math.random().toString(36).slice(2);
+      const hardwareCred = await registerHardwareKey(user);
+      const biometricHash = "BIO-RSA-" + Math.random().toString(36).slice(2);
 
       await api.post(`/tickets/${ticketId}/bind`, {
-        device_uuid: deviceUuid,
+        credential_id: hardwareCred.credential_id,
+        public_key: hardwareCred.public_key,
         biometric_hash: biometricHash
       });
 
