@@ -155,6 +155,43 @@ export function UserDashboard() {
 
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: 20 }}>
+      <style>{`
+        .ticket-row {
+          display: flex;
+          align-items: center;
+          gap: 12px;
+          padding: 12px 16px;
+          transition: all 0.2s;
+        }
+        .ticket-actions {
+          display: flex;
+          gap: 6px;
+        }
+        @media (max-width: 600px) {
+          .ticket-row {
+            flex-direction: column;
+            align-items: flex-start;
+            gap: 16px;
+          }
+          .ticket-info {
+            width: 100%;
+          }
+          .ticket-actions {
+            width: 100%;
+            justify-content: space-between;
+          }
+          .ticket-actions button {
+            flex: 1;
+            padding: 8px !important;
+          }
+          .ticket-header {
+            display: flex;
+            width: 100%;
+            align-items: center;
+            gap: 12px;
+          }
+        }
+      `}</style>
       {isBinding && (
         <div style={{
           position: "fixed", inset: 0, zIndex: 1000,
@@ -333,37 +370,40 @@ export function UserDashboard() {
         <SectionLabel>All Tickets</SectionLabel>
         <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
           {tickets.map((t, i) => (
-            <div key={t.id} style={{ ...CSS.glassPanel, padding: "12px 16px", display: "flex", alignItems: "center", gap: 12, opacity: t.status === "pending_verification" ? 0.7 : 1 }}>
-              <div style={{
-                width: 32, height: 32, borderRadius: 8,
-                background: t.status === "bound" ? THEME.emeraldBg : t.status === "pending_verification" ? "rgba(96, 165, 250, 0.1)" : THEME.goldBg,
-                border: `1px solid ${t.status === "bound" ? THEME.emeraldBorder : t.status === "pending_verification" ? "rgba(96, 165, 250, 0.2)" : THEME.goldBorder}`,
-                display: "flex", alignItems: "center", justifyContent: "center", fontSize: 12, fontWeight: 700, color: t.status === "bound" ? THEME.emerald : t.status === "pending_verification" ? "#60a5fa" : THEME.gold, ...CSS.mono
-              }}>
-                {i + 1}
+            <div key={t.id} className="ticket-row" style={{ ...CSS.glassPanel, opacity: t.status === "pending_verification" ? 0.7 : 1 }}>
+              <div className="ticket-header" style={{ flex: 1 }}>
+                <div style={{
+                  width: 32, height: 32, borderRadius: 8,
+                  background: t.status === "bound" ? THEME.emeraldBg : t.status === "pending_verification" ? "rgba(96, 165, 250, 0.1)" : THEME.goldBg,
+                  border: `1px solid ${t.status === "bound" ? THEME.emeraldBorder : t.status === "pending_verification" ? "rgba(96, 165, 250, 0.2)" : THEME.goldBorder}`,
+                  display: "flex", alignItems: "center", justifyContent: "center", fontSize: 12, fontWeight: 700, color: t.status === "bound" ? THEME.emerald : t.status === "pending_verification" ? "#60a5fa" : THEME.gold, ...CSS.mono
+                }}>
+                  {i + 1}
+                </div>
+                <div className="ticket-info">
+                  <div style={{ fontSize: 13, color: THEME.textPrimary, fontWeight: 600 }}>{t.event?.title || "Event Ticket"}</div>
+                  <div style={{ fontSize: 10, color: THEME.textMuted, ...CSS.mono }}>TKT-NX-{t.id} · {t.status.replace("_", " ")}</div>
+                </div>
+                <Badge variant={statusConfig[t.status]?.variant || "warning"}>
+                  {statusConfig[t.status]?.label || t.status}
+                </Badge>
               </div>
-              <div style={{ flex: 1 }}>
-                <div style={{ fontSize: 13, color: THEME.textPrimary, fontWeight: 600 }}>{t.event?.title || "Event Ticket"}</div>
-                <div style={{ fontSize: 10, color: THEME.textMuted, ...CSS.mono }}>TKT-NX-{t.id} · {t.status.replace("_", " ")}</div>
-              </div>
-              <Badge variant={statusConfig[t.status]?.variant || "warning"}>
-                {statusConfig[t.status]?.label || t.status}
-              </Badge>
-              <div style={{ display: "flex", gap: 6 }}>
+              
+              <div className="ticket-actions">
                 {t.status === "bound" && (
                   <Button 
                     variant={isEventDay(t.event.date) ? "emerald" : "ghost"} 
-                    style={{ fontSize: 9, padding: "4px 8px", opacity: isEventDay(t.event.date) ? 1 : 0.6 }} 
+                    style={{ fontSize: 9, opacity: isEventDay(t.event.date) ? 1 : 0.6 }} 
                     onClick={() => isEventDay(t.event.date) ? setSelectedTicketForQR(t) : alert("Protocol Locked: This ticket can only be activated on the day of the event.")}
                   >
                     {isEventDay(t.event.date) ? "View Entry Pass" : "Locked Until Event"}
                   </Button>
                 )}
                 {t.status === "unassigned" && (
-                  <Button variant="ghost" style={{ fontSize: 9, padding: "4px 8px" }} onClick={() => handleBindTicket(t.id)}>Bind Device</Button>
+                  <Button variant="ghost" style={{ fontSize: 9 }} onClick={() => handleBindTicket(t.id)}>Bind Device</Button>
                 )}
                 {(t.status === "unassigned" || t.status === "bound") && (
-                  <Button variant="ghost" style={{ fontSize: 9, padding: "4px 8px" }} onClick={() => setTransferTicket(t)}>Transfer</Button>
+                  <Button variant="ghost" style={{ fontSize: 9 }} onClick={() => setTransferTicket(t)}>Transfer</Button>
                 )}
                 {t.status === "pending_verification" && (
                   <span style={{ fontSize: 9, color: THEME.textMuted, fontStyle: "italic", padding: "4px 8px" }}>Agent Reviewing...</span>
