@@ -15,11 +15,11 @@ engine = create_async_engine(
     future=True,
     # Connect args: 
     # - SQLite: needs check_same_thread: False
-    # - Supabase/Postgres: needs prepared_statement_cache_size: 0 for PgBouncer compatibility
+    # - Supabase/Postgres: needs statement_cache_size: 0 for PgBouncer compatibility
     connect_args=(
         {"check_same_thread": False} 
         if DATABASE_URL and "sqlite" in DATABASE_URL 
-        else {"prepared_statement_cache_size": 0}
+        else {"statement_cache_size": 0}
     )
 )
 
