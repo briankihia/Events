@@ -128,7 +128,7 @@ async def generate_qr(
         "expires_in": 30 # seconds
     }
 
-from ..models import Ticket, User, TicketStatus, UserRole, Event, KYCRequest
+from models import Ticket, User, TicketStatus, UserRole, Event, KYCRequest
 
 # ...
 

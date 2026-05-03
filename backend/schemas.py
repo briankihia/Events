@@ -1,7 +1,7 @@
 from pydantic import BaseModel, EmailStr, Field, computed_field
 from datetime import datetime
 from typing import List, Optional
-from .models import UserRole, TicketStatus
+from models import UserRole, TicketStatus
 
 # User Schemas
 class UserBase(BaseModel):
