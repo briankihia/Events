@@ -14,7 +14,7 @@ engine = create_async_engine(
     echo=True,
     future=True,
     # Connect args for SQLite to handle concurrent requests better
-    connect_args={"check_same_thread": False} if "sqlite" in DATABASE_URL else {}
+    connect_args={"check_same_thread": False} if DATABASE_URL and "sqlite" in DATABASE_URL else {}
 )
 
 AsyncSessionLocal = async_sessionmaker(
