@@ -82,55 +82,64 @@ async def get_analytics(
     db: AsyncSession = Depends(get_db),
     current_user: User = Depends(check_organizer)
 ):
-    # Total Revenue
-    # Ticket Distribution (Unassigned vs Bound)
-    # This is a mock/aggregated query
-    
-    events_result = await db.execute(select(Event.id).where(Event.organizer_id == current_user.id))
-    event_ids = [e for e in events_result.scalars().all()]
-    
-    if not event_ids:
-        return {
-            "total_revenue": 0, 
-            "tickets_sold": 0, 
-            "distribution": {"unassigned": 0, "bound": 0},
-            "sparkline": [0, 0, 0, 0, 0, 0, 0]
-        }
-
-    # Revenue
-    revenue_result = await db.execute(
-        select(func.sum(TicketTier.price))
-        .join(Ticket, Ticket.tier_id == TicketTier.id)
-        .where(Ticket.event_id.in_(event_ids))
-    )
-    total_revenue = revenue_result.scalar() or 0
-    
-    # Distribution
-    unassigned_count = await db.execute(
-        select(func.count(Ticket.id)).where(Ticket.event_id.in_(event_ids), Ticket.status == TicketStatus.UNASSIGNED)
-    )
-    bound_count = await db.execute(
-        select(func.count(Ticket.id)).where(Ticket.event_id.in_(event_ids), Ticket.status == TicketStatus.BOUND)
-    )
-    
-    # Analytics - Sparkline (last 7 days)
-    sparkline = []
-    for i in range(6, -1, -1):
-        day_start = datetime.utcnow().replace(hour=0, minute=0, second=0, microsecond=0) - timedelta(days=i)
-        day_end = day_start + timedelta(days=1)
+    try:
+        # Total Revenue
+        # Ticket Distribution (Unassigned vs Bound)
+        # This is a mock/aggregated query
         
-        day_sales = await db.execute(
-            select(func.count(Ticket.id))
-            .where(Ticket.event_id.in_(event_ids), Ticket.purchase_date >= day_start, Ticket.purchase_date < day_end)
+        events_result = await db.execute(select(Event.id).where(Event.organizer_id == current_user.id))
+        event_ids = [e for e in events_result.scalars().all()]
+        
+        if not event_ids:
+            return {
+                "total_revenue": 0, 
+                "tickets_sold": 0, 
+                "distribution": {"unassigned": 0, "bound": 0},
+                "sparkline": [0, 0, 0, 0, 0, 0, 0]
+            }
+
+        # Revenue
+        revenue_result = await db.execute(
+            select(func.sum(TicketTier.price))
+            .join(Ticket, Ticket.tier_id == TicketTier.id)
+            .where(Ticket.event_id.in_(event_ids))
         )
-        sparkline.append(day_sales.scalar() or 0)
-    
-    return {
-        "total_revenue": total_revenue,
-        "tickets_sold": unassigned_count.scalar() + bound_count.scalar(),
-        "distribution": {
-            "unassigned": unassigned_count.scalar(),
-            "bound": bound_count.scalar()
-        },
-        "sparkline": sparkline
-    }
+        total_revenue = revenue_result.scalar() or 0
+        
+        # Distribution
+        unassigned_count_res = await db.execute(
+            select(func.count(Ticket.id)).where(Ticket.event_id.in_(event_ids), Ticket.status == TicketStatus.UNASSIGNED)
+        )
+        unassigned_count = unassigned_count_res.scalar() or 0
+
+        bound_count_res = await db.execute(
+            select(func.count(Ticket.id)).where(Ticket.event_id.in_(event_ids), Ticket.status == TicketStatus.BOUND)
+        )
+        bound_count = bound_count_res.scalar() or 0
+        
+        # Analytics - Sparkline (last 7 days)
+        sparkline = []
+        for i in range(6, -1, -1):
+            day_start = datetime.utcnow().replace(hour=0, minute=0, second=0, microsecond=0) - timedelta(days=i)
+            day_end = day_start + timedelta(days=1)
+            
+            day_sales_res = await db.execute(
+                select(func.count(Ticket.id))
+                .where(Ticket.event_id.in_(event_ids), Ticket.purchase_date >= day_start, Ticket.purchase_date < day_end)
+            )
+            sparkline.append(day_sales_res.scalar() or 0)
+        
+        return {
+            "total_revenue": total_revenue,
+            "tickets_sold": unassigned_count + bound_count,
+            "distribution": {
+                "unassigned": unassigned_count,
+                "bound": bound_count
+            },
+            "sparkline": sparkline
+        }
+    except Exception as e:
+        import logging
+        logger = logging.getLogger(__name__)
+        logger.error(f"Error in analytics: {str(e)}")
+        raise HTTPException(status_code=500, detail=f"Analytics Error: {str(e)}")
