@@ -7,7 +7,14 @@ import uvicorn
 import os
 from dotenv import load_dotenv
 
+import logging
+
+# Configure logging
+logging.basicConfig(level=logging.INFO)
+logger = logging.getLogger(__name__)
+
 load_dotenv()
+logger.info("Environment variables loaded.")
 
 app = FastAPI(title="Nexus-Secure API", version="1.0.0")
 
@@ -24,9 +31,15 @@ app.add_middleware(
 
 @app.on_event("startup")
 async def startup():
-    # Create tables
-    async with engine.begin() as conn:
-        await conn.run_sync(Base.metadata.create_all)
+    logger.info("Starting up and creating tables...")
+    try:
+        # Create tables
+        async with engine.begin() as conn:
+            await conn.run_sync(Base.metadata.create_all)
+        logger.info("Database tables verified/created.")
+    except Exception as e:
+        logger.error(f"Startup failed: {str(e)}")
+        raise e
 
 @app.get("/")
 async def root():
