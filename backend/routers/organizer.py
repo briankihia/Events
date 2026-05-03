@@ -27,7 +27,7 @@ async def create_event(
             title=event_in.title,
             description=event_in.description,
             media_url=event_in.media_url,
-            date=event_in.date,
+            date=event_in.date.replace(tzinfo=None),
             venue=event_in.venue,
             category=event_in.category,
             security_policy_accepted=event_in.security_policy_accepted,
