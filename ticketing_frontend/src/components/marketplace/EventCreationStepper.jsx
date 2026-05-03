@@ -4,6 +4,7 @@ import { Button } from "../common/Button";
 import { Input } from "../common/Input";
 import { SectionLabel } from "../common/SectionLabel";
 import api from "../../utils/api";
+import { supabase } from "../../utils/supabase";
 
 const STEPS = ["Event Details", "Media & Venue", "Ticket Tiers", "Security Policy", "Review"];
 const CATEGORIES = ["Music", "Tech", "Sports", "Arts"];
@@ -36,6 +37,7 @@ export function EventCreationStepper({ onComplete }) {
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState("");
   const [isDragging, setIsDragging] = useState(false);
+  const [bannerFile, setBannerFile] = useState(null);
   const fileInputRef = useRef(null);
 
   const [form, setForm] = useState({
@@ -67,6 +69,7 @@ export function EventCreationStepper({ onComplete }) {
       return;
     }
 
+    setBannerFile(file);
     const reader = new FileReader();
     reader.onload = (e) => {
       set("media_url", e.target.result);
@@ -103,13 +106,36 @@ export function EventCreationStepper({ onComplete }) {
     setIsLoading(true);
     setError("");
     try {
+      let finalMediaUrl = form.media_url;
+
+      // 1. Upload to Supabase if we have a new file
+      if (bannerFile) {
+        const fileExt = bannerFile.name.split('.').pop();
+        const fileName = `${Math.random().toString(36).substring(2)}-${Date.now()}.${fileExt}`;
+        const filePath = `banners/${fileName}`;
+
+        const { error: uploadError, data } = await supabase.storage
+          .from('event-banners')
+          .upload(filePath, bannerFile);
+
+        if (uploadError) {
+          throw new Error(`Upload failed: ${uploadError.message}`);
+        }
+
+        const { data: { publicUrl } } = supabase.storage
+          .from('event-banners')
+          .getPublicUrl(filePath);
+        
+        finalMediaUrl = publicUrl;
+      }
+
       const payload = {
         title: form.name,
         description: form.description,
         category: form.category,
         date: new Date(`${form.date}T${form.time || "00:00"}:00`).toISOString(),
         venue: `${form.venue}, ${form.city}`,
-        media_url: form.media_url,
+        media_url: finalMediaUrl,
         security_policy_accepted: true,
         tiers: form.tiers.map(t => ({
           name: t.name,
@@ -121,7 +147,7 @@ export function EventCreationStepper({ onComplete }) {
       await api.post("/organizer/events", payload);
       onComplete();
     } catch (err) {
-      setError(err.response?.data?.detail || "Submission failed. Please try again.");
+      setError(err.message || err.response?.data?.detail || "Submission failed. Please try again.");
     } finally {
       setIsLoading(false);
     }

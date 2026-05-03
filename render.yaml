@@ -11,6 +11,6 @@ services:
       - key: SECRET_KEY
         generateValue: true
       - key: CORS_ORIGINS
-        value: "http://localhost:5173" # Update this after frontend is deployed
+        value: "http://localhost:5173,https://ticketing-delta-sage.vercel.app" # Updated with frontend URL
       - key: PYTHON_VERSION
         value: 3.11.0
