@@ -3,7 +3,7 @@ import { THEME, CSS } from "../../constants/theme";
 import { Badge } from "../common/Badge";
 import { Button } from "../common/Button";
 
-export function EventCard({ event, onBuy }) {
+export function EventCard({ event, onBuy, onClick }) {
   const [hov, setHov] = useState(false);
   const soldPct = (event.sold / event.totalTickets) * 100;
   const remaining = event.totalTickets - event.sold;
@@ -13,6 +13,7 @@ export function EventCard({ event, onBuy }) {
     <div
       onMouseEnter={() => setHov(true)}
       onMouseLeave={() => setHov(false)}
+      onClick={onClick}
       style={{
         position: "relative",
         borderRadius: 14,
@@ -102,12 +103,14 @@ export function EventCard({ event, onBuy }) {
           <div>
             <div style={{ fontSize: 10, color: THEME.textMuted, marginBottom: 2 }}>From</div>
             <div style={{ fontSize: 18, fontWeight: 700, color: THEME.textPrimary, ...CSS.mono }}>
-              KES {event.price.toLocaleString()}
+              KES {event.price?.toLocaleString() || "0"}
             </div>
           </div>
-          <Button variant="solid" onClick={() => onBuy(event)} style={{ fontSize: 12 }}>
-            Buy Ticket →
-          </Button>
+          <div onClick={e => e.stopPropagation()}>
+            <Button variant="solid" onClick={() => onBuy(event)} style={{ fontSize: 12 }}>
+              Buy Ticket →
+            </Button>
+          </div>
         </div>
 
         <div style={{ display: "flex", gap: 5, flexWrap: "wrap" }}>

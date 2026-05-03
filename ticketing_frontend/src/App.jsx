@@ -6,10 +6,16 @@ import { OrganizerDashboard } from "./components/marketplace/OrganizerDashboard"
 import { UserDashboard } from "./components/secure/UserDashboard";
 import { AgentDashboard } from "./components/secure/AgentDashboard";
 import { CommandPalette } from "./components/secure/CommandPalette";
+import { AuthProvider, useAuth } from "./context/AuthContext";
+import { AuthModal } from "./components/auth/AuthModal";
+import { LogOut, User as UserIcon, Shield } from "lucide-react";
 
-export default function App() {
-  const [activeView, setActiveView] = useState("marketplace"); // marketplace | organizer | tickets | agent
+function AppContent() {
+  const [activeView, setActiveView] = useState("marketplace");
   const [cmdOpen, setCmdOpen] = useState(false);
+  const [authModalOpen, setAuthModalOpen] = useState(false);
+  
+  const { user, logout, loading } = useAuth();
 
   useEffect(() => {
     const handler = (e) => {
@@ -26,11 +32,21 @@ export default function App() {
   }, []);
 
   const navItems = [
-    { id: "marketplace", label: "Marketplace", icon: "🌐" },
-    { id: "organizer", label: "Organizer Portal", icon: "📊" },
-    { id: "tickets", label: "My Tickets", icon: "🎟️" },
-    { id: "agent", label: "Agent Ops", icon: "🛡️" },
+    { id: "marketplace", label: "Marketplace", icon: "🌐", roles: ["buyer", "organizer", "agent"] },
+    { id: "organizer", label: "Organizer Portal", icon: "📊", roles: ["organizer"] },
+    { id: "tickets", label: "My Tickets", icon: "🎟️", roles: ["buyer"] },
+    { id: "agent", label: "Agent Ops", icon: "🛡️", roles: ["agent"] },
   ];
+
+  const filteredNav = navItems.filter(item => 
+    !user ? item.id === "marketplace" : item.roles.includes(user.role)
+  );
+
+  if (loading) return (
+    <div style={{ height: "100vh", background: "#0A0A0A", display: "flex", alignItems: "center", justifyContent: "center" }}>
+      <div style={{ color: THEME.emerald, fontSize: 24, fontWeight: 900 }}>NEXUS...</div>
+    </div>
+  );
 
   return (
     <div style={{ 
@@ -46,13 +62,25 @@ export default function App() {
         ::-webkit-scrollbar { width: 4px; }
         ::-webkit-scrollbar-thumb { background: #222830; border-radius: 4px; }
         ::-webkit-scrollbar-track { background: transparent; }
+        
+        @media (max-width: 768px) {
+          .nav-label { display: none; }
+          .nav-logo-text { display: none; }
+          .search-kbd { display: none; }
+          .search-text { display: none; }
+          .nav-container { padding: 0 12px !important; }
+          .main-content { padding: 20px 16px !important; }
+          .footer-container { flex-direction: column; gap: 20px; text-align: center; }
+          .hero-title { font-size: 32px !important; }
+          .nav-items { gap: 0 !important; }
+        }
       `}</style>
 
-      {/* Global Command Palette */}
       {cmdOpen && <CommandPalette onClose={() => setCmdOpen(false)} />}
+      <AuthModal isOpen={authModalOpen} onClose={() => setAuthModalOpen(false)} />
 
       {/* Navigation Bar */}
-      <nav style={{
+      <nav className="nav-container" style={{
         position: "sticky",
         top: 0,
         zIndex: 100,
@@ -65,7 +93,7 @@ export default function App() {
         height: 64,
         backdropFilter: "blur(20px)",
       }}>
-        <div style={{ display: "flex", alignItems: "center", gap: 32 }}>
+        <div style={{ display: "flex", alignItems: "center", gap: "clamp(8px, 4vw, 32px)" }}>
           <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
             <div style={{ 
               width: 32, height: 32, borderRadius: 8, 
@@ -73,18 +101,19 @@ export default function App() {
               display: "flex", alignItems: "center", justifyContent: "center",
               fontSize: 18, fontWeight: 900, color: "#fff"
             }}>N</div>
-            <span style={{ fontSize: 18, fontWeight: 800, letterSpacing: "-0.03em" }}>
+            <span className="nav-logo-text" style={{ fontSize: 18, fontWeight: 800, letterSpacing: "-0.03em" }}>
               NEXUS<span style={{ color: THEME.emerald }}>TICKETING</span>
             </span>
           </div>
 
-          <div style={{ display: "flex", gap: 4 }}>
-            {navItems.map((item) => (
+          <div className="nav-items" style={{ display: "flex", gap: 4 }}>
+            {filteredNav.map((item) => (
               <button
                 key={item.id}
                 onClick={() => setActiveView(item.id)}
+                title={item.label}
                 style={{
-                  padding: "8px 16px",
+                  padding: "8px clamp(8px, 2vw, 16px)",
                   borderRadius: 8,
                   border: "none",
                   cursor: "pointer",
@@ -99,50 +128,93 @@ export default function App() {
                   gap: 8
                 }}
               >
-                <span>{item.icon}</span>
-                {item.label}
+                <span style={{ fontSize: 16 }}>{item.icon}</span>
+                <span className="nav-label">{item.label}</span>
               </button>
             ))}
           </div>
         </div>
 
-        <button
-          onClick={() => setCmdOpen(true)}
-          style={{
-            display: "flex",
-            alignItems: "center",
-            gap: 12,
-            padding: "8px 16px",
-            background: THEME.glass,
-            border: `1px solid ${THEME.glassBorder}`,
-            borderRadius: 8,
-            cursor: "pointer",
-            color: THEME.textMuted,
-            fontSize: 12,
-            fontFamily: "'Syne', sans-serif",
-            transition: "all 0.2s",
-          }}
-        >
-          <span>Search Anything...</span>
-          <kbd style={{ 
-            background: THEME.surface, 
-            border: `1px solid ${THEME.glassBorder}`, 
-            borderRadius: 4, 
-            padding: "2px 6px", 
-            fontSize: 10, 
-            ...CSS.mono 
-          }}>⌘K</kbd>
-        </button>
+        <div style={{ display: "flex", alignItems: "center", gap: 12 }}>
+          <button
+            onClick={() => setCmdOpen(true)}
+            style={{
+              display: "flex",
+              alignItems: "center",
+              gap: 8,
+              padding: "8px 12px",
+              background: THEME.glass,
+              border: `1px solid ${THEME.glassBorder}`,
+              borderRadius: 8,
+              cursor: "pointer",
+              color: THEME.textMuted,
+              fontSize: 12,
+              fontFamily: "'Syne', sans-serif",
+              transition: "all 0.2s",
+            }}
+          >
+            <span>🔍</span>
+            <span className="search-text">Search...</span>
+            <kbd className="search-kbd" style={{ 
+              background: THEME.surface, 
+              border: `1px solid ${THEME.glassBorder}`, 
+              borderRadius: 4, 
+              padding: "2px 6px", 
+              fontSize: 10, 
+              ...CSS.mono 
+            }}>⌘K</kbd>
+          </button>
+
+          {user ? (
+            <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
+              <div className="nav-label" style={{ textAlign: "right" }}>
+                <div style={{ fontSize: 11, fontWeight: 700, color: THEME.textPrimary }}>{user.full_name.split(' ')[0]}</div>
+                <div style={{ fontSize: 9, color: THEME.emerald, textTransform: "uppercase", fontWeight: 800 }}>{user.role}</div>
+              </div>
+              <button
+                onClick={logout}
+                style={{
+                  width: 32, height: 32, borderRadius: 8, border: `1px solid ${THEME.glassBorder}`,
+                  background: THEME.surface, color: THEME.textMuted, display: "flex", alignItems: "center", justifyContent: "center",
+                  cursor: "pointer", transition: "all 0.2s"
+                }}
+              >
+                <LogOut size={14} />
+              </button>
+            </div>
+          ) : (
+            <button
+              onClick={() => setAuthModalOpen(true)}
+              style={{
+                padding: "8px 16px",
+                background: THEME.emerald,
+                color: "#fff",
+                border: "none",
+                borderRadius: 8,
+                fontSize: 12,
+                fontWeight: 700,
+                cursor: "pointer",
+                fontFamily: "'Syne', sans-serif"
+              }}
+            >
+              Sign In
+            </button>
+          )}
+        </div>
       </nav>
 
       {/* Main Content Area */}
-      <main style={{ 
+      <main className="main-content" style={{ 
         maxWidth: 1200, 
         margin: "0 auto", 
         padding: "40px 24px",
         minHeight: "calc(100vh - 64px)"
       }}>
-        {activeView === "marketplace" && <MarketplaceDashboard />}
+        {activeView === "marketplace" && (
+          <MarketplaceDashboard 
+            onOpenAuth={() => setAuthModalOpen(true)} 
+          />
+        )}
         {activeView === "organizer" && <OrganizerDashboard />}
         {activeView === "tickets" && (
           <div style={{ maxWidth: 720, margin: "0 auto" }}>
@@ -163,17 +235,25 @@ export default function App() {
         background: THEME.charcoal,
         marginTop: 40
       }}>
-        <div style={{ maxWidth: 1200, margin: "0 auto", display: "flex", justifyContent: "space-between", alignItems: "center" }}>
-          <div style={{ fontSize: 13, color: THEME.textMuted }}>
-            © 2025 Nexus Ticketing Protocol. Hardware-Bound Biometric Security.
+        <div className="footer-container" style={{ maxWidth: 1200, margin: "0 auto", display: "flex", justifyContent: "space-between", alignItems: "center" }}>
+          <div style={{ fontSize: 12, color: THEME.textMuted }}>
+            © 2025 Nexus Ticketing Protocol.
           </div>
-          <div style={{ display: "flex", gap: 24 }}>
-            {["Security Policy", "Privacy", "Terms", "Support"].map(l => (
-              <a key={l} href="#" style={{ fontSize: 13, color: THEME.textMuted, textDecoration: "none" }}>{l}</a>
+          <div style={{ display: "flex", gap: 20 }}>
+            {["Privacy", "Terms", "Support"].map(l => (
+              <a key={l} href="#" style={{ fontSize: 12, color: THEME.textMuted, textDecoration: "none" }}>{l}</a>
             ))}
           </div>
         </div>
       </footer>
     </div>
+  );
+}
+
+export default function App() {
+  return (
+    <AuthProvider>
+      <AppContent />
+    </AuthProvider>
   );
 }

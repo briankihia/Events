@@ -71,8 +71,9 @@ class Ticket(Base):
     status = Column(SQLEnum(TicketStatus), default=TicketStatus.UNASSIGNED)
     purchase_date = Column(DateTime, default=datetime.utcnow)
     
-    # High Security Fields
-    device_uuid = Column(String, nullable=True)
+    # High Security Fields (WebAuthn / Hardware Binding)
+    credential_id = Column(String, nullable=True) # The ID of the hardware key
+    public_key = Column(String, nullable=True)    # The RSA/ECDSA public key
     biometric_hash = Column(String, nullable=True)
     transfer_count = Column(Integer, default=0)
     
@@ -96,3 +97,4 @@ class KYCRequest(Base):
     created_at = Column(DateTime, default=datetime.utcnow)
     
     user = relationship("User", back_populates="kyc_requests")
+    ticket = relationship("Ticket")

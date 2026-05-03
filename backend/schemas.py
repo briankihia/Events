@@ -1,4 +1,4 @@
-from pydantic import BaseModel, EmailStr, Field
+from pydantic import BaseModel, EmailStr, Field, computed_field
 from datetime import datetime
 from typing import List, Optional
 from .models import UserRole, TicketStatus
@@ -19,6 +19,11 @@ class UserResponse(UserBase):
 
     class Config:
         from_attributes = True
+
+    @computed_field
+    @property
+    def username(self) -> str:
+        return self.full_name or self.email.split("@")[0]
 
 # Event Schemas
 class TicketTierBase(BaseModel):
@@ -57,13 +62,16 @@ class EventResponse(EventBase):
         from_attributes = True
 
 # Ticket Schemas
+class TicketPurchaseRequest(BaseModel):
+    phone_number: str
+
 class TicketResponse(BaseModel):
     id: int
     event_id: int
     tier_id: int
     status: TicketStatus
     purchase_date: datetime
-    device_uuid: Optional[str] = None
+    credential_id: Optional[str] = None
     transfer_count: int
     event: Optional[EventResponse] = None
 
@@ -71,11 +79,18 @@ class TicketResponse(BaseModel):
         from_attributes = True
 
 class TicketBind(BaseModel):
-    device_uuid: str
-    biometric_hash: str
+    credential_id: str
+    public_key: str
+    biometric_hash: Optional[str] = None
 
 class TicketTransfer(BaseModel):
     recipient_email: EmailStr
+
+class TicketVerify(BaseModel):
+    challenge: str
+    signature: str
+    client_data_json: str
+    authenticator_data: str
 
 # KYC Schemas
 class KYCRequestCreate(BaseModel):
@@ -90,9 +105,30 @@ class KYCRequestResponse(BaseModel):
     reason: str
     created_at: datetime
     agent_notes: Optional[str] = None
+    id_image_url: Optional[str] = None
+    user: Optional[UserResponse] = None
+    ticket: Optional[TicketResponse] = None
+
+    @computed_field
+    @property
+    def owner(self) -> Optional[UserResponse]:
+        return self.user
+
+    @computed_field
+    @property
+    def transfer_count(self) -> int:
+        return self.ticket.transfer_count if self.ticket else 0
 
     class Config:
         from_attributes = True
+
+class AgentOverrideRequest(BaseModel):
+    reason: str
+    agent_notes: Optional[str] = None
+
+class AgentOverrideResponse(BaseModel):
+    message: str
+    recovery_token: str
 
 # Token Schemas
 class Token(BaseModel):

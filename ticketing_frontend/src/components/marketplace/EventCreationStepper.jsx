@@ -1,11 +1,12 @@
-import { useState } from "react";
+import { useState, useRef } from "react";
 import { THEME, CSS } from "../../constants/theme";
 import { Button } from "../common/Button";
 import { Input } from "../common/Input";
 import { SectionLabel } from "../common/SectionLabel";
-import { CATEGORIES } from "../../data/mockData";
+import api from "../../utils/api";
 
 const STEPS = ["Event Details", "Media & Venue", "Ticket Tiers", "Security Policy", "Review"];
+const CATEGORIES = ["Music", "Tech", "Sports", "Arts"];
 
 function TierRow({ tier, index, onChange, onRemove }) {
   return (
@@ -14,7 +15,7 @@ function TierRow({ tier, index, onChange, onRemove }) {
         <SectionLabel style={{ marginBottom: 0 }}>Tier {index + 1}</SectionLabel>
         {index > 0 && (
           <button onClick={onRemove} style={{
-            background: "transparent", border: "none", color: THEME.red, cursor: "pointer", fontSize: 12
+            background: "transparent", border: "none", color: "#ef4444", cursor: "pointer", fontSize: 12
           }}>Remove</button>
         )}
       </div>
@@ -24,7 +25,7 @@ function TierRow({ tier, index, onChange, onRemove }) {
         <Input label="Price (KES)" placeholder="0.00" type="number"
           value={tier.price} onChange={v => onChange("price", v)} required mono />
         <Input label="Quantity" placeholder="100" type="number"
-          value={tier.qty} onChange={v => onChange("qty", v)} required mono />
+          value={tier.capacity} onChange={v => onChange("capacity", v)} required mono />
       </div>
     </div>
   );
@@ -32,10 +33,15 @@ function TierRow({ tier, index, onChange, onRemove }) {
 
 export function EventCreationStepper({ onComplete }) {
   const [step, setStep] = useState(0);
+  const [isLoading, setIsLoading] = useState(false);
+  const [error, setError] = useState("");
+  const [isDragging, setIsDragging] = useState(false);
+  const fileInputRef = useRef(null);
+
   const [form, setForm] = useState({
     name: "", description: "", category: "Music", date: "", time: "",
-    venue: "", city: "", bannerColor: THEME.emeraldBg,
-    tiers: [{ name: "General Admission", price: "", qty: "" }],
+    venue: "", city: "", media_url: "https://images.unsplash.com/photo-1492684223066-81342ee5ff30",
+    tiers: [{ name: "General Admission", price: "", capacity: "" }],
     agreedNoPregeneratedQR: false,
     agreedBiometricOnly: false,
     agreedDeviceBinding: false,
@@ -47,15 +53,78 @@ export function EventCreationStepper({ onComplete }) {
     tiers[i] = { ...tiers[i], [k]: v };
     set("tiers", tiers);
   };
-  const addTier = () => set("tiers", [...form.tiers, { name: "", price: "", qty: "" }]);
+  const addTier = () => set("tiers", [...form.tiers, { name: "", price: "", capacity: "" }]);
   const removeTier = (i) => set("tiers", form.tiers.filter((_, idx) => idx !== i));
+
+  const handleFile = (file) => {
+    if (!file) return;
+    if (!file.type.startsWith('image/')) {
+      setError("Please upload an image file (JPG, PNG, or WEBP).");
+      return;
+    }
+    if (file.size > 15 * 1024 * 1024) {
+      setError("File size exceeds 15MB limit.");
+      return;
+    }
+
+    const reader = new FileReader();
+    reader.onload = (e) => {
+      set("media_url", e.target.result);
+      setError("");
+    };
+    reader.readAsDataURL(file);
+  };
+
+  const onDragOver = (e) => {
+    e.preventDefault();
+    setIsDragging(true);
+  };
+
+  const onDragLeave = () => {
+    setIsDragging(false);
+  };
+
+  const onDrop = (e) => {
+    e.preventDefault();
+    setIsDragging(false);
+    const file = e.dataTransfer.files[0];
+    handleFile(file);
+  };
 
   const canAdvance = () => {
     if (step === 0) return form.name.trim().length > 0 && form.date && form.category;
     if (step === 1) return form.venue.trim().length > 0;
-    if (step === 2) return form.tiers.every(t => t.name && t.price && t.qty);
+    if (step === 2) return form.tiers.every(t => t.name && t.price && t.capacity);
     if (step === 3) return form.agreedNoPregeneratedQR && form.agreedBiometricOnly && form.agreedDeviceBinding;
     return true;
+  };
+
+  const handleSubmit = async () => {
+    setIsLoading(true);
+    setError("");
+    try {
+      const payload = {
+        title: form.name,
+        description: form.description,
+        category: form.category,
+        date: new Date(`${form.date}T${form.time || "00:00"}:00`).toISOString(),
+        venue: `${form.venue}, ${form.city}`,
+        media_url: form.media_url,
+        security_policy_accepted: true,
+        tiers: form.tiers.map(t => ({
+          name: t.name,
+          price: parseFloat(t.price),
+          capacity: parseInt(t.capacity)
+        }))
+      };
+
+      await api.post("/organizer/events", payload);
+      onComplete();
+    } catch (err) {
+      setError(err.response?.data?.detail || "Submission failed. Please try again.");
+    } finally {
+      setIsLoading(false);
+    }
   };
 
   return (
@@ -92,6 +161,12 @@ export function EventCreationStepper({ onComplete }) {
 
       {/* Step Content */}
       <div style={{ ...CSS.glassPanel, padding: "24px", minHeight: 320 }}>
+        {error && (
+          <div style={{ padding: 12, background: "rgba(239, 68, 68, 0.1)", border: "1px solid rgba(239, 68, 68, 0.2)", borderRadius: 8, color: "#ef4444", fontSize: 12, marginBottom: 20 }}>
+            {error}
+          </div>
+        )}
+
         {step === 0 && (
           <div style={{ display: "flex", flexDirection: "column", gap: 16 }}>
             <SectionLabel style={{ marginBottom: 4 }}>Event Details</SectionLabel>
@@ -103,9 +178,9 @@ export function EventCreationStepper({ onComplete }) {
                 <select value={form.category} onChange={e => set("category", e.target.value)} style={{
                   background: THEME.glass, border: `1px solid ${THEME.glassBorder}`, borderRadius: 8,
                   padding: "10px 13px", color: THEME.textPrimary, fontSize: 13,
-                  fontFamily: CSS.display.fontFamily, outline: "none",
+                  fontFamily: "'Syne', sans-serif", outline: "none",
                 }}>
-                  {CATEGORIES.filter(c => c !== "All").map(c => <option key={c} value={c}>{c}</option>)}
+                  {CATEGORIES.map(c => <option key={c} value={c}>{c}</option>)}
                 </select>
               </div>
             </div>
@@ -123,7 +198,7 @@ export function EventCreationStepper({ onComplete }) {
                   width: "100%", minHeight: 90, background: THEME.glass,
                   border: `1px solid ${THEME.glassBorder}`, borderRadius: 8,
                   padding: "10px 13px", color: THEME.textPrimary, fontSize: 13,
-                  fontFamily: CSS.display.fontFamily,
+                  fontFamily: "'Syne', sans-serif",
                   outline: "none", resize: "vertical",
                 }} />
             </div>
@@ -133,16 +208,88 @@ export function EventCreationStepper({ onComplete }) {
         {step === 1 && (
           <div style={{ display: "flex", flexDirection: "column", gap: 16 }}>
             <SectionLabel style={{ marginBottom: 4 }}>Media & Venue</SectionLabel>
-            <div style={{
-              border: `2px dashed ${THEME.glassBorder}`, borderRadius: 10, padding: "28px",
-              textAlign: "center", cursor: "pointer", transition: "border-color 0.2s",
-              display: "flex", flexDirection: "column", alignItems: "center", gap: 10,
-            }}>
-              <div style={{ fontSize: 28 }}>🖼</div>
-              <div style={{ fontSize: 13, color: THEME.textSecondary }}>Drop event banner here or click to upload</div>
-              <div style={{ fontSize: 11, color: THEME.textMuted }}>Recommended: 2400×1350px · Max 15MB · JPG/PNG/WEBP</div>
-              <Button variant="ghost" style={{ fontSize: 11 }}>Browse Files</Button>
+            
+            <input 
+              type="file" 
+              ref={fileInputRef} 
+              style={{ display: "none" }} 
+              accept="image/*"
+              onChange={(e) => handleFile(e.target.files[0])}
+            />
+
+            <div 
+              onDragOver={onDragOver}
+              onDragLeave={onDragLeave}
+              onDrop={onDrop}
+              onClick={() => fileInputRef.current?.click()}
+              style={{
+                border: `2px dashed ${isDragging ? THEME.emerald : THEME.glassBorder}`, 
+                borderRadius: 10, 
+                padding: form.media_url && !form.media_url.startsWith('http') ? "10px" : "28px",
+                textAlign: "center", 
+                cursor: "pointer", 
+                transition: "all 0.2s",
+                display: "flex", 
+                flexDirection: "column", 
+                alignItems: "center", 
+                gap: 10,
+                background: isDragging ? THEME.emeraldBg : THEME.glass,
+                position: "relative",
+                overflow: "hidden",
+                minHeight: 160,
+                justifyContent: "center"
+              }}
+            >
+              {form.media_url && !form.media_url.includes('unsplash.com') ? (
+                <div style={{ width: "100%", position: "relative" }}>
+                  <img 
+                    src={form.media_url} 
+                    alt="Preview" 
+                    style={{ 
+                      width: "100%", 
+                      maxHeight: 200, 
+                      objectFit: "cover", 
+                      borderRadius: 6,
+                      display: "block"
+                    }} 
+                  />
+                  <div style={{
+                    position: "absolute",
+                    top: 8,
+                    right: 8,
+                    display: "flex",
+                    gap: 8
+                  }}>
+                    <Button 
+                      variant="danger" 
+                      style={{ padding: "4px 8px", fontSize: 10 }}
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        set("media_url", "https://images.unsplash.com/photo-1492684223066-81342ee5ff30");
+                      }}
+                    >
+                      Remove
+                    </Button>
+                  </div>
+                  <div style={{ fontSize: 11, color: THEME.textMuted, marginTop: 8 }}>
+                    Click or drag to replace
+                  </div>
+                </div>
+              ) : (
+                <>
+                  <div style={{ fontSize: 28 }}>🖼</div>
+                  <div style={{ fontSize: 13, color: THEME.textPrimary, fontWeight: 600 }}>
+                    {isDragging ? "Drop to upload" : "Drop event banner here or click to upload"}
+                  </div>
+                  <div style={{ fontSize: 11, color: THEME.textMuted }}>Recommended: 2400×1350px · Max 15MB · JPG/PNG/WEBP</div>
+                  <Button variant="ghost" style={{ fontSize: 11 }} onClick={(e) => {
+                    e.stopPropagation();
+                    fileInputRef.current?.click();
+                  }}>Browse Files</Button>
+                </>
+              )}
             </div>
+
             <div style={{ display: "grid", gridTemplateColumns: "2fr 1fr", gap: 12 }}>
               <Input label="Venue Name" placeholder="e.g. Obsidian Arena" required
                 value={form.venue} onChange={v => set("venue", v)} />
@@ -151,13 +298,6 @@ export function EventCreationStepper({ onComplete }) {
             </div>
             <Input label="Full Address" placeholder="Uhuru Gardens, Langata Rd, Nairobi"
               value={form.address || ""} onChange={v => set("address", v)} />
-            <div style={{
-              height: 120, borderRadius: 10, background: `linear-gradient(135deg, #1a2535, #0d1421)`,
-              border: `1px solid ${THEME.glassBorder}`, display: "flex", alignItems: "center",
-              justifyContent: "center", color: THEME.textMuted, fontSize: 12,
-            }}>
-              📍 Map integration — venue pin will appear here
-            </div>
           </div>
         )}
 
@@ -180,7 +320,6 @@ export function EventCreationStepper({ onComplete }) {
               <span style={{ fontSize: 14, flexShrink: 0 }}>⚡</span>
               <div style={{ fontSize: 12, color: THEME.gold, lineHeight: 1.6 }}>
                 <strong>Tier pricing is final.</strong> Refund policies are enforced by Nexus-Secure escrow.
-                Revenue is released to your verified account 48h after event completion.
               </div>
             </div>
           </div>
@@ -189,30 +328,21 @@ export function EventCreationStepper({ onComplete }) {
         {step === 3 && (
           <div style={{ display: "flex", flexDirection: "column", gap: 16 }}>
             <SectionLabel style={{ marginBottom: 4 }}>Security Policy Agreement</SectionLabel>
-            <div style={{
-              padding: "14px 16px", background: THEME.emeraldBg,
-              border: `1px solid ${THEME.emeraldBorder}`, borderRadius: 10,
-              fontSize: 12, color: THEME.emerald, lineHeight: 1.7,
-            }}>
-              Nexus-Secure uses <strong>hardware-bound biometric ticketing</strong>.
-              All attendees must complete a one-time device binding before the event.
-              As an organizer, you must confirm these policies apply to your event.
-            </div>
             {[
               {
                 key: "agreedNoPregeneratedQR",
                 title: "No Pre-Generated QR Codes",
-                desc: "QR codes are generated dynamically on event day only after successful biometric authentication. Static screenshots cannot be used for entry."
+                desc: "QR codes are generated dynamically on event day only after successful biometric authentication."
               },
               {
                 key: "agreedBiometricOnly",
                 title: "Biometric-Only Entry",
-                desc: "Entry to your event will require a live fingerprint or face scan matched to the ticket holder's registered identity. No exceptions."
+                desc: "Entry to your event will require a live fingerprint or face scan."
               },
               {
                 key: "agreedDeviceBinding",
                 title: "Device-Bound Tickets",
-                desc: "Each ticket is permanently cryptographically bound to the buyer's device hardware UUID. Transfers are limited to 2 per ticket lifecycle."
+                desc: "Each ticket is permanently cryptographically bound to the buyer's device hardware UUID."
               },
             ].map(item => (
               <div key={item.key} onClick={() => set(item.key, !form[item.key])}
@@ -247,9 +377,7 @@ export function EventCreationStepper({ onComplete }) {
                   ["Event", form.name || "(untitled)"],
                   ["Category", form.category],
                   ["Date", form.date || "—"],
-                  ["Time", form.time || "—"],
                   ["Venue", form.venue || "—"],
-                  ["City", form.city || "—"],
                   ["Tiers", `${form.tiers.length} tier(s)`],
                   ["Security", "Biometric + Hardware ✓"],
                 ].map(([k, v]) => (
@@ -260,16 +388,8 @@ export function EventCreationStepper({ onComplete }) {
                 ))}
               </div>
             </div>
-            <div style={{
-              ...CSS.glassPanel, padding: "14px",
-              background: THEME.goldBg, borderColor: THEME.goldBorder,
-              fontSize: 12, color: THEME.gold, lineHeight: 1.6,
-            }}>
-              ⏳ Your event will enter the <strong>Agent Review Queue</strong> after submission.
-              Approval typically takes 2–4 business hours. You'll receive a notification when your event goes live.
-            </div>
-            <Button variant="solid" onClick={onComplete} full style={{ fontSize: 14, padding: "14px" }}>
-              Submit Event for Review →
+            <Button variant="solid" onClick={handleSubmit} disabled={isLoading} full style={{ fontSize: 14, padding: "14px" }}>
+              {isLoading ? "Submitting..." : "Submit Event for Review →"}
             </Button>
           </div>
         )}
