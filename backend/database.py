@@ -13,8 +13,14 @@ engine = create_async_engine(
     DATABASE_URL,
     echo=True,
     future=True,
-    # Connect args for SQLite to handle concurrent requests better
-    connect_args={"check_same_thread": False} if DATABASE_URL and "sqlite" in DATABASE_URL else {}
+    # Connect args: 
+    # - SQLite: needs check_same_thread: False
+    # - Supabase/Postgres: needs prepared_statement_cache_size: 0 for PgBouncer compatibility
+    connect_args=(
+        {"check_same_thread": False} 
+        if DATABASE_URL and "sqlite" in DATABASE_URL 
+        else {"prepared_statement_cache_size": 0}
+    )
 )
 
 AsyncSessionLocal = async_sessionmaker(
