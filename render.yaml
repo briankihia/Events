@@ -1,0 +1,16 @@
+services:
+  - type: web
+    name: nexus-ticketing-backend
+    runtime: python
+    buildCommand: pip install -r requirements.txt
+    startCommand: uvicorn main:app --host 0.0.0.0 --port $PORT
+    rootContext: backend
+    envVars:
+      - key: DATABASE_URL
+        sync: false # Set in Render Dashboard
+      - key: SECRET_KEY
+        generateValue: true
+      - key: CORS_ORIGINS
+        value: "http://localhost:5173" # Update this after frontend is deployed
+      - key: PYTHON_VERSION
+        value: 3.11.0

@@ -5,7 +5,8 @@ from dotenv import load_dotenv
 
 load_dotenv()
 
-# Use SQLite for development, Postgres for production
+# Use SQLite for development, or Supabase PostgreSQL for production
+# For Supabase, use the connection string with the 'postgresql+asyncpg://' prefix
 DATABASE_URL = os.getenv("DATABASE_URL", "sqlite+aiosqlite:///./nexus_secure.db")
 
 engine = create_async_engine(
