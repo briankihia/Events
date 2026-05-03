@@ -69,9 +69,20 @@ export function EventDetails({ event, onBack, onBuy }) {
             border: `1px solid ${THEME.glassBorder}`,
             boxShadow: `0 20px 40px ${event.accentColor}15`
           }}>
-             <div style={{
+            {event.media_url && (
+              <img 
+                src={event.media_url} 
+                alt={event.name} 
+                style={{ 
+                  position: "absolute", inset: 0, width: "100%", height: "100%", 
+                  objectFit: "cover", opacity: 0.7 
+                }} 
+              />
+            )}
+            <div style={{
               position: "absolute", inset: 0,
-              backgroundImage: `radial-gradient(ellipse 80% 60% at 50% 100%, ${event.accentColor}22, transparent)`,
+              backgroundImage: `radial-gradient(ellipse 80% 60% at 50% 100%, ${event.accentColor}44, transparent)`,
+              background: !event.media_url ? undefined : "linear-gradient(to bottom, transparent 0%, rgba(10,10,10,0.6) 100%)"
             }} />
             <div style={{ position: "absolute", bottom: "clamp(16px, 4vw, 24px)", left: "clamp(16px, 4vw, 24px)", right: "clamp(16px, 4vw, 24px)" }}>
               <Badge variant="success" style={{ marginBottom: 12 }}>✓ Verified Nexus Event</Badge>

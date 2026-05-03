@@ -25,11 +25,24 @@ export function EventCard({ event, onBuy, onClick }) {
         boxShadow: hov ? `0 16px 40px ${event.accentColor}18` : "none",
       }}
     >
-      {/* Card BG gradient */}
+      {/* Card BG image/gradient */}
       <div style={{ height: 160, background: event.gradient, position: "relative", overflow: "hidden" }}>
+        {event.media_url && (
+          <img 
+            src={event.media_url} 
+            alt={event.name} 
+            style={{ 
+              position: "absolute", inset: 0, width: "100%", height: "100%", 
+              objectFit: "cover", opacity: 0.6,
+              transition: "transform 0.5s ease",
+              transform: hov ? "scale(1.05)" : "scale(1)"
+            }} 
+          />
+        )}
         <div style={{
           position: "absolute", inset: 0,
-          backgroundImage: `radial-gradient(ellipse 80% 60% at 50% 100%, ${event.accentColor}22, transparent)`,
+          backgroundImage: `radial-gradient(ellipse 80% 60% at 50% 100%, ${event.accentColor}33, transparent)`,
+          background: !event.media_url ? undefined : "linear-gradient(to bottom, transparent 0%, rgba(10,10,10,0.4) 100%)"
         }} />
         <div style={{ position: "absolute", top: 12, left: 12 }}>
           <Badge variant={event.category === "Music" ? "success" : event.category === "Tech" ? "violet" : event.category === "Sports" ? "warning" : "info"}>
