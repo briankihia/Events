@@ -4,10 +4,10 @@ from sqlalchemy import select
 from sqlalchemy.orm import selectinload
 from typing import List, Optional
 import asyncio
-from ..database import get_db
-from ..models import Event, TicketTier, Ticket, User, TicketStatus
-from ..schemas import EventResponse, TicketResponse, TicketPurchaseRequest
-from .auth import get_current_user
+from database import get_db
+from models import Event, TicketTier, Ticket, User, TicketStatus
+from schemas import EventResponse, TicketResponse, TicketPurchaseRequest
+from routers.auth import get_current_user
 
 router = APIRouter()
 

@@ -9,9 +9,9 @@ import os
 import anyio
 import bcrypt
 
-from ..database import get_db
-from ..models import User, UserRole
-from ..schemas import UserCreate, UserResponse, Token, TokenData
+from database import get_db
+from models import User, UserRole
+from schemas import UserCreate, UserResponse, Token, TokenData
 
 router = APIRouter()
 

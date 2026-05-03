@@ -4,10 +4,10 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy import select
 from sqlalchemy.orm import selectinload
 import secrets
-from ..database import get_db
-from ..models import User, Ticket, KYCRequest, UserRole, TicketStatus, Event
-from ..schemas import KYCRequestResponse, KYCRequestCreate, AgentOverrideRequest, AgentOverrideResponse
-from .auth import get_current_user
+from database import get_db
+from models import User, Ticket, KYCRequest, UserRole, TicketStatus, Event
+from schemas import KYCRequestResponse, KYCRequestCreate, AgentOverrideRequest, AgentOverrideResponse
+from routers.auth import get_current_user
 
 router = APIRouter()
 
