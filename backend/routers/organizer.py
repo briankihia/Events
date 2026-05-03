@@ -22,39 +22,48 @@ async def create_event(
     db: AsyncSession = Depends(get_db),
     current_user: User = Depends(check_organizer)
 ):
-    new_event = Event(
-        title=event_in.title,
-        description=event_in.description,
-        media_url=event_in.media_url,
-        date=event_in.date,
-        venue=event_in.venue,
-        category=event_in.category,
-        security_policy_accepted=event_in.security_policy_accepted,
-        organizer_id=current_user.id
-    )
-    db.add(new_event)
-    await db.flush() # Get event id
-    
-    for tier in event_in.tiers:
-        new_tier = TicketTier(
-            event_id=new_event.id,
-            name=tier.name,
-            price=tier.price,
-            capacity=tier.capacity
+    try:
+        new_event = Event(
+            title=event_in.title,
+            description=event_in.description,
+            media_url=event_in.media_url,
+            date=event_in.date,
+            venue=event_in.venue,
+            category=event_in.category,
+            security_policy_accepted=event_in.security_policy_accepted,
+            organizer_id=current_user.id
         )
-        db.add(new_tier)
-    
-    await db.commit()
-    
-    # Reload with tiers for serialization
-    result = await db.execute(
-        select(Event)
-        .where(Event.id == new_event.id)
-        .options(selectinload(Event.tiers))
-    )
-    new_event = result.scalar_one()
-    
-    return new_event
+        db.add(new_event)
+        await db.flush() # Get event id
+        
+        for tier in event_in.tiers:
+            new_tier = TicketTier(
+                event_id=new_event.id,
+                name=tier.name,
+                price=tier.price,
+                capacity=tier.capacity
+            )
+            db.add(new_tier)
+        
+        await db.commit()
+        
+        # Reload with tiers for serialization
+        result = await db.execute(
+            select(Event)
+            .where(Event.id == new_event.id)
+            .options(selectinload(Event.tiers))
+        )
+        new_event = result.scalar_one()
+        
+        return new_event
+    except Exception as e:
+        import logging
+        logger = logging.getLogger(__name__)
+        logger.error(f"Error creating event: {str(e)}")
+        # Check for payload size issues or database errors
+        if "value too long" in str(e).lower():
+             raise HTTPException(status_code=413, detail="Image banner is too large. Please use a smaller file.")
+        raise HTTPException(status_code=500, detail=f"Internal Server Error: {str(e)}")
 
 @router.get("/my-events", response_model=List[EventResponse])
 async def get_my_events(
