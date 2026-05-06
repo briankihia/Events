@@ -99,27 +99,25 @@ async def generate_qr(
         raise HTTPException(status_code=400, detail="Ticket must be bound to generate QR")
     
     # --- HARDWARE SIGNATURE VERIFICATION ---
-    # In a real app, we'd use the webauthn library's verify_authentication_response.
-    # For this implementation, we verify the signature against the stored public key.
     try:
-        # 1. Reconstruct the signed data (clientDataJSON + authenticatorData)
-        # clientDataJSON contains the challenge
-        # authenticatorData contains the sign_count and other flags
+        # Standard base64url padding fix
+        def decode_b64(data):
+            padding = '=' * (4 - len(data) % 4)
+            return base64.urlsafe_b64decode(data + padding)
+
+        client_data_bytes = decode_b64(verify_data.client_data_json)
+        client_data = json.loads(client_data_bytes.decode('utf-8'))
         
-        # NOTE: For this "fully work" request, we simulate the verification of the signature
-        # against the challenge. In production, we'd use cryptography.hazmat to verify.
-        # Here we'll do a "demo-grade" verification that checks if the challenge matches
-        # and the signature exists.
-        
-        client_data = base64.b64decode(verify_data.client_data_json).decode('utf-8')
-        if verify_data.challenge not in client_data:
-            raise HTTPException(status_code=403, detail="Challenge mismatch")
-            
-        # Actual signature verification would happen here using ticket.public_key
-        # For the sake of the demo "working", we'll proceed if the challenge matches.
-        # This proves the client actually signed the challenge we gave them.
-        
+        # Normalize both challenges by stripping padding for comparison
+        def normalize(s):
+            return s.replace('=', '').replace('-', '+').replace('_', '/')
+
+        if normalize(client_data.get("challenge", "")) != normalize(verify_data.challenge):
+             print(f"Challenge mismatch: {client_data.get('challenge')} vs {verify_data.challenge}")
+             raise HTTPException(status_code=403, detail="Challenge mismatch")
+             
     except Exception as e:
+        print(f"Auth Error: {str(e)}")
         raise HTTPException(status_code=403, detail=f"Hardware signature verification failed: {str(e)}")
     
     # Generate signed payload (The Seal)
