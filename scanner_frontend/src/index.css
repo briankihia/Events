@@ -1,0 +1,112 @@
+@import url('https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;600;700&display=swap');
+
+:root {
+  --neon-green: #00ff88;
+  --neon-red: #ff2244;
+  --neon-gold: #ffd060;
+  --bg-black: #000000;
+  --surface-gray: #0c0c0c;
+}
+
+* {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+}
+
+body {
+  margin: 0;
+  background: #111;
+  color: #fff;
+  font-family: 'JetBrains Mono', monospace;
+  overflow: hidden;
+}
+
+#ns {
+  width: 100%;
+  max-width: 390px;
+  margin: 0 auto;
+  background: var(--bg-black);
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+  position: relative;
+  overflow: hidden;
+}
+
+button {
+  cursor: pointer;
+  border: none;
+  font-family: 'JetBrains Mono', monospace;
+  outline: none;
+  background: none;
+}
+
+input {
+  font-family: 'JetBrains Mono', monospace;
+  outline: none;
+}
+
+/* Animations */
+@keyframes scanBeam {
+  0% { top: 5%; }
+  100% { top: 88%; }
+}
+
+@keyframes pulseGlow {
+  0%, 100% { opacity: 1; }
+  50% { opacity: .25; }
+}
+
+@keyframes popIn {
+  0% { transform: scale(.3); opacity: 0; }
+  70% { transform: scale(1.1); }
+  100% { transform: scale(1); opacity: 1; }
+}
+
+@keyframes rippleOut {
+  0% { transform: scale(.5); opacity: .9; }
+  100% { transform: scale(3); opacity: 0; }
+}
+
+@keyframes slideUp {
+  from { transform: translateY(100%); }
+  to { transform: translateY(0); }
+}
+
+@keyframes fadeIn {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+@keyframes drawCheck {
+  from { stroke-dashoffset: 90; }
+  to { stroke-dashoffset: 0; }
+}
+
+@keyframes flashGreen {
+  0%, 100% { background: var(--bg-black); }
+  35% { background: rgba(0, 255, 136, 0.18); }
+}
+
+@keyframes flashRed {
+  0%, 100% { background: var(--bg-black); }
+  35% { background: rgba(255, 40, 70, 0.22); }
+}
+
+@keyframes shimBar {
+  0% { left: -60%; }
+  100% { left: 120%; }
+}
+
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border-width: 0;
+}
