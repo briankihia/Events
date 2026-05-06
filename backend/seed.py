@@ -7,7 +7,7 @@ import bcrypt
 import anyio
 
 from database import engine, Base, AsyncSessionLocal
-from models import User, UserRole, Event, TicketTier, Ticket, TicketStatus
+from models import User, UserRole, Event, TicketTier, Ticket, TicketStatus, EventStaff
 
 async def get_password_hash(password: str) -> str:
     def hash_task():
@@ -21,91 +21,85 @@ async def seed_data():
         await conn.run_sync(Base.metadata.create_all)
     
     async with AsyncSessionLocal() as db:
-        # Check if users already exist
-        result = await db.execute(select(User).where(User.email == "buyer@example.com"))
-        if result.scalar_one_or_none():
-            print("Database already seeded.")
-            return
-
         print("Seeding database...")
         
         # 1. Create Users
         hashed_pw = await get_password_hash("password123")
         
-        organizer = User(
-            email="organizer@example.com",
-            hashed_password=hashed_pw,
-            full_name="Alice Organizer",
-            role=UserRole.ORGANIZER,
-            is_verified=True
-        )
-        buyer = User(
-            email="buyer@example.com",
-            hashed_password=hashed_pw,
-            full_name="Brian Buyer",
-            role=UserRole.BUYER
-        )
-        agent = User(
-            email="agent@example.com",
-            hashed_password=hashed_pw,
-            full_name="Charlie Agent",
-            role=UserRole.AGENT
-        )
-        
-        db.add_all([organizer, buyer, agent])
-        await db.flush() # Get IDs
+        async def get_or_create_user(email, full_name, role, is_verified=False):
+            result = await db.execute(select(User).where(User.email == email))
+            user = result.scalar_one_or_none()
+            if not user:
+                user = User(
+                    email=email,
+                    hashed_password=hashed_pw,
+                    full_name=full_name,
+                    role=role,
+                    is_verified=is_verified
+                )
+                db.add(user)
+                await db.flush()
+            return user
+
+        organizer = await get_or_create_user("organizer@example.com", "Alice Organizer", UserRole.ORGANIZER, True)
+        buyer = await get_or_create_user("buyer@example.com", "Brian Buyer", UserRole.BUYER)
+        agent = await get_or_create_user("agent@example.com", "Charlie Agent", UserRole.AGENT)
+        usher = await get_or_create_user("usher@nexus.com", "Ursula Usher", UserRole.USHER)
         
         # 2. Create Events
-        event1 = Event(
-            title="Neon Veritas Festival",
+        async def get_or_create_event(title, organizer_id, **kwargs):
+            result = await db.execute(select(Event).where(Event.title == title))
+            event = result.scalar_one_or_none()
+            if not event:
+                event = Event(title=title, organizer_id=organizer_id, **kwargs)
+                db.add(event)
+                await db.flush()
+            return event
+
+        event1 = await get_or_create_event(
+            "Neon Veritas Festival",
+            organizer.id,
             description="The premier music experience in the heart of the city.",
             media_url="https://images.unsplash.com/photo-1533174072545-7a4b6ad7a6c3?q=80&w=2070&auto=format&fit=crop",
             date=datetime.utcnow() + timedelta(days=30),
             venue="Obsidian Arena, Nairobi",
             category="Music",
-            organizer_id=organizer.id,
             security_policy_accepted=True
         )
-        
-        event2 = Event(
-            title="Lattice Summit 2025",
-            description="Connecting the brightest minds in tech and AI.",
-            media_url="https://images.unsplash.com/photo-1540575861501-7c0351a773a5?q=80&w=2070&auto=format&fit=crop",
-            date=datetime.utcnow() + timedelta(days=60),
-            venue="Helix Convention Ctr, Nairobi",
-            category="Tech",
-            organizer_id=organizer.id,
-            security_policy_accepted=True
-        )
-        
-        db.add_all([event1, event2])
-        await db.flush()
         
         # 3. Create Tiers
-        tier1a = TicketTier(event_id=event1.id, name="Regular", price=2500, capacity=1000)
-        tier1b = TicketTier(event_id=event1.id, name="VIP", price=7500, capacity=200)
+        async def get_or_create_tier(name, event_id, **kwargs):
+            result = await db.execute(select(TicketTier).where(TicketTier.name == name, TicketTier.event_id == event_id))
+            tier = result.scalar_one_or_none()
+            if not tier:
+                tier = TicketTier(name=name, event_id=event_id, **kwargs)
+                db.add(tier)
+                await db.flush()
+            return tier
+
+        tier1a = await get_or_create_tier("Regular", event1.id, price=2500, capacity=1000)
         
-        tier2a = TicketTier(event_id=event2.id, name="Standard Pass", price=15000, capacity=500)
-        tier2b = TicketTier(event_id=event2.id, name="Developer Hack Pass", price=5000, capacity=100)
-        
-        db.add_all([tier1a, tier1b, tier2a, tier2b])
-        await db.flush()
-        
-        # 4. Create some initial tickets for the buyer
-        ticket1 = Ticket(
-            event_id=event1.id,
-            tier_id=tier1a.id,
-            owner_id=buyer.id,
-            status=TicketStatus.UNASSIGNED
-        )
-        ticket2 = Ticket(
-            event_id=event2.id,
-            tier_id=tier2a.id,
-            owner_id=buyer.id,
-            status=TicketStatus.UNASSIGNED
-        )
-        
-        db.add_all([ticket1, ticket2])
+        # 4. Create some initial tickets if none exist
+        result = await db.execute(select(Ticket).where(Ticket.event_id == event1.id))
+        if not result.scalars().first():
+            ticket1 = Ticket(
+                event_id=event1.id,
+                tier_id=tier1a.id,
+                owner_id=buyer.id,
+                status=TicketStatus.UNASSIGNED
+            )
+            db.add(ticket1)
+            await db.flush()
+
+        # 5. Assign Usher to Event
+        result = await db.execute(select(EventStaff).where(EventStaff.user_id == usher.id, EventStaff.event_id == event1.id))
+        if not result.scalar_one_or_none():
+            staff = EventStaff(
+                user_id=usher.id,
+                event_id=event1.id,
+                role=UserRole.USHER
+            )
+            db.add(staff)
         
         await db.commit()
         print("Seeding completed successfully!")

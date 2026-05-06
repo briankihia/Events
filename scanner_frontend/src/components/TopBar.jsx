@@ -1,7 +1,7 @@
 import React from 'react';
 
-const TopBar = ({ syncCount, onShowStats }) => {
-  const online = syncCount === 0;
+const TopBar = ({ syncCount, onShowStats, onSync }) => {
+  const syncing = syncCount > 0;
 
   return (
     <div id="topbar" style={{
@@ -26,34 +26,40 @@ const TopBar = ({ syncCount, onShowStats }) => {
             padding: '4px 10px',
             color: 'rgba(255,255,255,.45)',
             fontSize: '9px',
-            letterSpacing: '1px'
+            letterSpacing: '1px',
+            cursor: 'pointer'
           }}
         >
           GATE A
         </button>
-        <div id="syncbadge" style={{
-          display: 'flex',
-          alignItems: 'center',
-          gap: '5px',
-          padding: '5px 10px',
-          borderRadius: '20px',
-          background: online ? 'rgba(0,255,136,.08)' : 'rgba(255,208,96,.1)',
-          border: `1px solid ${online ? 'rgba(0,255,136,.35)' : 'rgba(255,208,96,.4)'}`,
-          transition: 'all 0.3s ease'
-        }}>
+        <div 
+          onClick={onSync}
+          id="syncbadge" 
+          style={{
+            display: 'flex',
+            alignItems: 'center',
+            gap: '5px',
+            padding: '5px 10px',
+            borderRadius: '20px',
+            background: syncing ? 'rgba(255,208,96,.1)' : 'rgba(0,255,136,.08)',
+            border: `1px solid ${syncing ? 'rgba(255,208,96,.4)' : 'rgba(0,255,136,.35)'}`,
+            transition: 'all 0.3s ease',
+            cursor: 'pointer'
+          }}
+        >
           <div id="syncdot" style={{
             width: '6px',
             height: '6px',
             borderRadius: '50%',
-            background: online ? '#00ff88' : '#ffd060',
-            animation: online ? 'none' : 'pulseGlow 1s ease infinite'
+            background: syncing ? '#ffd060' : '#00ff88',
+            animation: syncing ? 'pulseGlow 1s ease infinite' : 'none'
           }}></div>
           <span id="synctxt" style={{
             fontSize: '9px',
             letterSpacing: '1px',
-            color: online ? '#00ff88' : '#ffd060'
+            color: syncing ? '#ffd060' : '#00ff88'
           }}>
-            {online ? 'ONLINE' : `SYNC ${syncCount}`}
+            {syncing ? 'SYNCING...' : 'ONLINE'}
           </span>
         </div>
       </div>

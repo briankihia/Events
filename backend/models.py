@@ -8,6 +8,9 @@ class UserRole(str, enum.Enum):
     ORGANIZER = "organizer"
     BUYER = "buyer"
     AGENT = "agent"
+    STAFF = "staff"
+    USHER = "usher"
+
 
 class TicketStatus(str, enum.Enum):
     UNASSIGNED = "unassigned"
@@ -15,6 +18,9 @@ class TicketStatus(str, enum.Enum):
     USED = "used"
     TRANSFERRED = "transferred"
     PENDING_VERIFICATION = "pending_verification"
+    ACTIVE = "active"
+    CHECKED_IN = "checked_in"
+
 
 class User(Base):
     __tablename__ = "users"
@@ -22,13 +28,13 @@ class User(Base):
     email = Column(String, unique=True, index=True, nullable=False)
     hashed_password = Column(String, nullable=False)
     full_name = Column(String)
-    role = Column(SQLEnum(UserRole), default=UserRole.BUYER)
+    role = Column(SQLEnum(UserRole, native_enum=False), default=UserRole.BUYER)
     is_active = Column(Boolean, default=True)
     is_verified = Column(Boolean, default=False)  # For organizer verification
     
     # Relationships
     events = relationship("Event", back_populates="organizer")
-    tickets = relationship("Ticket", back_populates="owner")
+    tickets = relationship("Ticket", back_populates="owner", foreign_keys="[Ticket.owner_id]")
     kyc_requests = relationship("KYCRequest", back_populates="user")
 
 class Event(Base):
@@ -68,8 +74,14 @@ class Ticket(Base):
     tier_id = Column(Integer, ForeignKey("ticket_tiers.id"))
     owner_id = Column(Integer, ForeignKey("users.id"))
     
-    status = Column(SQLEnum(TicketStatus), default=TicketStatus.UNASSIGNED)
+    status = Column(SQLEnum(TicketStatus, native_enum=False), default=TicketStatus.UNASSIGNED)
     purchase_date = Column(DateTime, default=datetime.utcnow)
+    
+    # Check-in Data
+    checked_in_at = Column(DateTime, nullable=True)
+    checked_in_by_id = Column(Integer, ForeignKey("users.id"), nullable=True)
+    gate_id = Column(String, nullable=True)
+
     
     # High Security Fields (WebAuthn / Hardware Binding)
     credential_id = Column(String, nullable=True) # The ID of the hardware key
@@ -82,7 +94,7 @@ class Ticket(Base):
     
     # Relationships
     event = relationship("Event", back_populates="tickets")
-    owner = relationship("User", back_populates="tickets")
+    owner = relationship("User", back_populates="tickets", foreign_keys=[owner_id])
 
 class KYCRequest(Base):
     __tablename__ = "kyc_requests"
@@ -98,3 +110,14 @@ class KYCRequest(Base):
     
     user = relationship("User", back_populates="kyc_requests")
     ticket = relationship("Ticket")
+
+class EventStaff(Base):
+    __tablename__ = "event_staff"
+    id = Column(Integer, primary_key=True, index=True)
+    user_id = Column(Integer, ForeignKey("users.id"))
+    event_id = Column(Integer, ForeignKey("events.id"))
+    role = Column(SQLEnum(UserRole, native_enum=False), default=UserRole.USHER)
+    
+    user = relationship("User")
+    event = relationship("Event")
+
