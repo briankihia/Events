@@ -138,3 +138,27 @@ class Token(BaseModel):
 class TokenData(BaseModel):
     email: Optional[str] = None
     role: Optional[str] = None
+
+# Gate Schemas
+class GateValidateRequest(BaseModel):
+    ticket_id: int
+    user_id: int
+    timestamp: int
+    nonce: str
+    signature: str
+    gate_id: str
+
+class TicketSyncInfo(BaseModel):
+    ticket_id: int
+    public_key: Optional[str]
+    totp_secret: Optional[str]
+    status: TicketStatus
+
+class GateSyncResponse(BaseModel):
+    event_id: int
+    tickets: List[TicketSyncInfo]
+
+class CheckInResponse(BaseModel):
+    status: str
+    message: str
+    checked_in_at: datetime

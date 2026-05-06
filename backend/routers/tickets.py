@@ -11,6 +11,9 @@ from database import get_db
 from models import Ticket, User, TicketStatus, UserRole, Event
 from schemas import TicketResponse, TicketBind, TicketTransfer, TicketVerify
 from routers.auth import get_current_user
+from utils.crypto import sign_ecdsa_signature
+import json
+import time
 
 router = APIRouter()
 
@@ -119,13 +122,32 @@ async def generate_qr(
     except Exception as e:
         raise HTTPException(status_code=403, detail=f"Hardware signature verification failed: {str(e)}")
     
-    # Generate TOTP code
-    totp = pyotp.TOTP(ticket.totp_secret)
-    current_code = totp.now()
+    # Generate signed payload (The Seal)
+    # In production, this key would be in .env
+    MASTER_PRIVATE_KEY = "6b86b273ff34fce19d6b804eff5a3f5747ada4eaa22f1d49c01e52ddb7875b4b"
+    
+    timestamp = int(time.time())
+    nonce = secrets.token_hex(8)
+    
+    payload = {
+        "ticket_id": ticket.id,
+        "user_id": current_user.id,
+        "timestamp": timestamp,
+        "nonce": nonce
+    }
+    
+    # Canonical string: ticket_id:user_id:timestamp:nonce
+    data_to_sign = f"{ticket.id}:{current_user.id}:{timestamp}:{nonce}"
+    signature = sign_ecdsa_signature(MASTER_PRIVATE_KEY, data_to_sign)
+    
+    seal = {
+        **payload,
+        "signature": signature
+    }
     
     return {
-        "qr_code_data": f"NEXUS-{ticket_id}-{current_code}",
-        "expires_in": 30 # seconds
+        "qr_code_data": json.dumps(seal),
+        "expires_in": 30
     }
 
 from models import Ticket, User, TicketStatus, UserRole, Event, KYCRequest
