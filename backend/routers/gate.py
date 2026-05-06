@@ -11,6 +11,9 @@ from schemas import GateValidateRequest, GateSyncResponse, CheckInResponse, Tick
 from routers.auth import get_current_user
 from utils.crypto import verify_qr_payload
 
+# The public key corresponding to the backend's master private key
+MASTER_PUBLIC_KEY = "03fdf4907810a9f5d9462a1ae09feee5ab205d32798b0ffcc379442021f84c5bbf"
+
 router = APIRouter(prefix="/api/v1/gate", tags=["Gate / Scanner Ops"])
 
 async def check_gate_access(event_id: int, user: User, db: AsyncSession):
@@ -77,9 +80,6 @@ async def validate_ticket(
         )
 
     # 4. Cryptographic Verification
-    if not ticket.public_key:
-         raise HTTPException(status_code=400, detail="Ticket has no associated hardware key (public key missing).")
-
     payload = {
         "ticket_id": request.ticket_id,
         "user_id": request.user_id,
@@ -87,13 +87,19 @@ async def validate_ticket(
         "nonce": request.nonce
     }
     
-    # Verify the self-signed seal
-    is_valid = verify_qr_payload(payload, request.signature, ticket.public_key)
+    # Verify the seal using the MASTER_PUBLIC_KEY (as the backend signs these seals)
+    is_valid = verify_qr_payload(payload, request.signature, MASTER_PUBLIC_KEY)
+    
     if not is_valid:
-        raise HTTPException(
-            status_code=status.HTTP_400_BAD_REQUEST, 
-            detail="Cryptographic verification failed. The seal is invalid or the payload has expired."
-        )
+        # Fallback: check if it's self-signed (using ticket's own public key)
+        if ticket.public_key:
+            is_valid = verify_qr_payload(payload, request.signature, ticket.public_key)
+            
+        if not is_valid:
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST, 
+                detail="Cryptographic verification failed. The seal is invalid or the payload has expired."
+            )
         
     # 5. Atomic Update to CHECKED_IN
     ticket.status = TicketStatus.CHECKED_IN
@@ -132,7 +138,7 @@ async def sync_manifest(
     sync_data = [
         TicketSyncInfo(
             ticket_id=t.id,
-            public_key=t.public_key,
+            public_key=MASTER_PUBLIC_KEY, # Send master key so scanner can verify backend seals
             totp_secret=t.totp_secret,
             status=t.status
         ) for t in tickets

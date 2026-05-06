@@ -30,6 +30,25 @@ def verify_ecdsa_signature(public_key_hex: str, signature_hex: str, data: str) -
         print(f"Crypto Verification Error: {str(e)}")
         return False
 
+def sign_ecdsa_signature(private_key_hex: str, data: str) -> str:
+    """
+    Sign data using ECDSA with SECP256K1 curve.
+    """
+    try:
+        private_key_bytes = bytes.fromhex(private_key_hex)
+        # Load private key from raw bytes (scalar)
+        private_key = ec.derive_private_key(int.from_bytes(private_key_bytes, 'big'), ec.SECP256K1())
+        
+        data_bytes = data.encode('utf-8')
+        signature = private_key.sign(
+            data_bytes,
+            ec.ECDSA(hashes.SHA256())
+        )
+        return signature.hex()
+    except Exception as e:
+        print(f"Crypto Signing Error: {str(e)}")
+        return ""
+
 def verify_qr_payload(payload: dict, signature: str, public_key: str) -> bool:
     """
     Verify the self-signed QR payload including timestamp and signature.
