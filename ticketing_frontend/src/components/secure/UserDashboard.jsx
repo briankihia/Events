@@ -10,6 +10,14 @@ import api from "../../utils/api";
 import { registerHardwareKey, signChallenge } from "../../utils/webauthn";
 import { useAuth } from "../../context/AuthContext";
 
+const parseUTCDate = (dateStr) => {
+  if (!dateStr) return new Date();
+  // Ensure the date is treated as UTC if no timezone is provided
+  return (dateStr.endsWith('Z') || dateStr.includes('+')) 
+    ? new Date(dateStr) 
+    : new Date(dateStr + 'Z');
+};
+
 export function UserDashboard() {
   const [tickets, setTickets] = useState([]);
   const [isLoading, setIsLoading] = useState(true);
@@ -120,7 +128,7 @@ export function UserDashboard() {
   }, [selectedTicketForQR]);
 
   const getCountdown = (eventDate) => {
-    const diff = new Date(eventDate) - now;
+    const diff = parseUTCDate(eventDate) - now;
     if (diff <= 0) return "EVENT LIVE";
     
     const days = Math.floor(diff / (1000 * 60 * 60 * 24));
@@ -132,7 +140,7 @@ export function UserDashboard() {
   };
 
   const isEventDay = (eventDate) => {
-    const d1 = new Date(eventDate);
+    const d1 = parseUTCDate(eventDate);
     const d2 = now;
     return d1.getFullYear() === d2.getFullYear() &&
            d1.getMonth() === d2.getMonth() &&
@@ -243,8 +251,12 @@ export function UserDashboard() {
 
       {/* Next Event Countdown */}
       {tickets.length > 0 && (() => {
-        const sorted = [...tickets].sort((a, b) => new Date(a.event.date) - new Date(b.event.date));
-        const nextTicket = sorted.find(t => new Date(t.event.date) > now) || sorted[0];
+        // Filter out tickets that are already used or transferred
+        const activeTickets = tickets.filter(t => t.status !== 'used' && t.status !== 'transferred' && t.status !== 'CHECKED_IN');
+        if (activeTickets.length === 0) return null;
+
+        const sorted = [...activeTickets].sort((a, b) => parseUTCDate(a.event.date) - parseUTCDate(b.event.date));
+        const nextTicket = sorted.find(t => parseUTCDate(t.event.date) > now) || sorted[0];
         
         return (
           <div style={{ 
@@ -281,7 +293,7 @@ export function UserDashboard() {
               gap: 24
             }}>
               {(() => {
-                const diff = new Date(nextTicket.event.date) - now;
+                const diff = parseUTCDate(nextTicket.event.date) - now;
                 const isPast = diff <= 0;
                 const absDiff = Math.abs(diff);
                 
