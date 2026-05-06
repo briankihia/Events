@@ -85,7 +85,7 @@ function App() {
       
       if (manualData) {
         qrPayload = manualData;
-      } else {
+      } else if (import.meta.env.VITE_ENABLE_MOCK_SCAN === 'true' || import.meta.env.DEV) {
         // MOCK SCAN: Create a payload for a random ticket from the manifest
         const validTickets = manifest.filter(t => t.status !== 'checked_in');
         if (validTickets.length === 0) {
@@ -96,15 +96,18 @@ function App() {
         const target = validTickets[Math.floor(Math.random() * validTickets.length)];
         
         // This is a dummy signature for the demo. 
-        // In reality, the scanner would receive a real signature from the user's phone.
         qrPayload = {
           ticket_id: target.ticket_id,
           user_id: 101, // Mock user
           timestamp: Math.floor(Date.now() / 1000),
           nonce: Math.random().toString(36).substring(7),
-          signature: "MOCK_SIG_" + Math.random().toString(16), // Will fail crypto check in real backend
+          signature: "MOCK_SIG_" + Math.random().toString(16), 
           gate_id: GATE_ID
         };
+      } else {
+        // In production without mock enabled, we expect real data from the camera
+        triggerFlash('fail', 'NO DATA SCANNED');
+        return;
       }
 
       // 1. Call Backend Validation
