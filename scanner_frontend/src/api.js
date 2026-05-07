@@ -39,3 +39,10 @@ export async function validateTicket(data, token) {
   }
   return result;
 }
+export async function handshake(token) {
+  const response = await fetch(`${API_BASE_URL}/api/v1/gate/handshake`, {
+    headers: { 'Authorization': `Bearer ${token}` }
+  });
+  if (!response.ok) throw new Error('Handshake failed');
+  return response.json();
+}

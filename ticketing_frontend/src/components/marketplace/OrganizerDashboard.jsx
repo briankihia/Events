@@ -4,9 +4,10 @@ import { Button } from "../common/Button";
 import { SectionLabel } from "../common/SectionLabel";
 import { OrganizerStats } from "./OrganizerStats";
 import { EventCreationStepper } from "./EventCreationStepper";
+import { StaffManagement } from "./StaffManagement";
 
 export function OrganizerDashboard() {
-  const [view, setView] = useState("overview"); // overview | create
+  const [view, setView] = useState("overview"); // overview | create | staff
 
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: 24 }}>
@@ -21,9 +22,14 @@ export function OrganizerDashboard() {
           </div>
         </div>
         {view === "overview" ? (
-          <Button variant="emerald" onClick={() => setView("create")}>
-            + Create New Event
-          </Button>
+          <div style={{ display: "flex", gap: 12 }}>
+            <Button variant="ghost" onClick={() => setView("staff")}>
+              Manage Team
+            </Button>
+            <Button variant="emerald" onClick={() => setView("create")}>
+              + Create New Event
+            </Button>
+          </div>
         ) : (
           <Button variant="ghost" onClick={() => setView("overview")}>
             ← Back to Overview
@@ -31,9 +37,9 @@ export function OrganizerDashboard() {
         )}
       </div>
 
-      {view === "overview" ? (
-        <OrganizerStats />
-      ) : (
+      {view === "overview" && <OrganizerStats />}
+      
+      {view === "create" && (
         <div style={{ maxWidth: 800, margin: "0 auto", width: "100%" }}>
           <div style={{ marginBottom: 24 }}>
             <SectionLabel>New Event Deployment</SectionLabel>
@@ -42,6 +48,15 @@ export function OrganizerDashboard() {
             </div>
           </div>
           <EventCreationStepper onComplete={() => setView("overview")} />
+        </div>
+      )}
+
+      {view === "staff" && (
+        <div style={{ maxWidth: 900, margin: "0 auto", width: "100%" }}>
+          <div style={{ marginBottom: 24 }}>
+            <SectionLabel>Nexus Field Agents & Staff</SectionLabel>
+          </div>
+          <StaffManagement />
         </div>
       )}
     </div>

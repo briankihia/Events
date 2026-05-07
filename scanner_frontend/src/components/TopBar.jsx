@@ -1,6 +1,6 @@
 import React from 'react';
 
-const TopBar = ({ syncCount, onShowStats, onSync, onLogout }) => {
+const TopBar = ({ syncCount, onShowStats, onSync, onLogout, title }) => {
   const syncing = syncCount > 0;
 
   return (
@@ -12,9 +12,27 @@ const TopBar = ({ syncCount, onShowStats, onSync, onLogout }) => {
       borderBottom: '1px solid rgba(0,255,136,.15)',
       flexShrink: 0,
     }}>
-      <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-        <span style={{ fontSize: '15px', fontWeight: '700', color: '#00ff88', letterSpacing: '3px' }}>NEXUS</span>
-        <span style={{ fontSize: '8px', color: 'rgba(0,255,136,.38)', letterSpacing: '2px', marginTop: '2px' }}>SCANNER</span>
+      <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+          <span style={{ fontSize: '15px', fontWeight: '700', color: '#00ff88', letterSpacing: '3px' }}>NEXUS</span>
+          <span style={{ fontSize: '8px', color: 'rgba(0,255,136,.38)', letterSpacing: '2px', marginTop: '2px' }}>SCANNER</span>
+        </div>
+        {title && (
+          <div style={{ 
+            fontSize: '9px', 
+            color: 'rgba(255,255,255,0.4)', 
+            paddingLeft: '12px', 
+            borderLeft: '1px solid rgba(255,255,255,0.1)',
+            whiteSpace: 'nowrap',
+            overflow: 'hidden',
+            textOverflow: 'ellipsis',
+            maxWidth: '120px',
+            textTransform: 'uppercase',
+            letterSpacing: '1px'
+          }}>
+            {title}
+          </div>
+        )}
       </div>
       <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
         <button 
@@ -44,7 +62,7 @@ const TopBar = ({ syncCount, onShowStats, onSync, onLogout }) => {
             cursor: 'pointer'
           }}
         >
-          GATE A
+          {import.meta.env.VITE_GATE_ID || 'MAIN GATE'}
         </button>
         <div 
           onClick={onSync}

@@ -162,3 +162,33 @@ class CheckInResponse(BaseModel):
     status: str
     message: str
     checked_in_at: datetime
+
+# Staff Management Schemas
+class StaffAddRequest(BaseModel):
+    email: EmailStr
+
+class StaffResponse(BaseModel):
+    id: int
+    user_id: int
+    event_id: int
+    role: UserRole
+    full_name: Optional[str]
+    email: Optional[str]
+
+    class Config:
+        from_attributes = True
+
+# Handshake / Active Assignments
+class ActiveAssignment(BaseModel):
+    event_id: int
+    event_title: str
+    venue: str
+    date: datetime
+    role: UserRole
+    is_active_now: bool
+
+class HandshakeResponse(BaseModel):
+    user_id: int
+    full_name: str
+    role: UserRole
+    assignments: List[ActiveAssignment]

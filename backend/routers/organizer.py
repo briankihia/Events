@@ -5,8 +5,8 @@ from sqlalchemy.orm import selectinload
 from typing import List
 from datetime import datetime, timedelta
 from database import get_db
-from models import User, Event, TicketTier, Ticket, UserRole, TicketStatus
-from schemas import EventCreate, EventResponse, TicketTierCreate
+from models import User, Event, TicketTier, Ticket, UserRole, TicketStatus, EventStaff
+from schemas import EventCreate, EventResponse, TicketTierCreate, StaffAddRequest, StaffResponse
 from routers.auth import get_current_user
 
 router = APIRouter()
@@ -143,3 +143,115 @@ async def get_analytics(
         logger = logging.getLogger(__name__)
         logger.error(f"Error in analytics: {str(e)}")
         raise HTTPException(status_code=500, detail=f"Analytics Error: {str(e)}")
+
+# Staff Management
+@router.post("/events/{event_id}/staff", response_model=StaffResponse)
+async def add_event_staff(
+    event_id: int,
+    staff_in: StaffAddRequest,
+    db: AsyncSession = Depends(get_db),
+    current_user: User = Depends(check_organizer)
+):
+    # 1. Verify event ownership
+    event_res = await db.execute(
+        select(Event).where(Event.id == event_id, Event.organizer_id == current_user.id)
+    )
+    event = event_res.scalar_one_or_none()
+    if not event:
+        raise HTTPException(status_code=404, detail="Event not found or not owned by you")
+
+    # 2. Find user by email
+    user_res = await db.execute(select(User).where(User.email == staff_in.email))
+    staff_user = user_res.scalar_one_or_none()
+    
+    if not staff_user:
+        # In a real app, we might send an invite email. 
+        # For now, we expect the user to exist.
+        raise HTTPException(status_code=404, detail="User with this email not found. Please ask them to register first.")
+
+    # 3. Check if already staff
+    existing_res = await db.execute(
+        select(EventStaff).where(EventStaff.event_id == event_id, EventStaff.user_id == staff_user.id)
+    )
+    if existing_res.scalar_one_or_none():
+        raise HTTPException(status_code=400, detail="User is already assigned to this event")
+
+    # 4. Create Staff Record
+    new_staff = EventStaff(
+        user_id=staff_user.id,
+        event_id=event_id,
+        role=UserRole.USHER
+    )
+    db.add(new_staff)
+    await db.commit()
+    await db.refresh(new_staff)
+    
+    return {
+        "id": new_staff.id,
+        "user_id": staff_user.id,
+        "event_id": event_id,
+        "role": new_staff.role,
+        "full_name": staff_user.full_name,
+        "email": staff_user.email
+    }
+
+@router.get("/events/{event_id}/staff", response_model=List[StaffResponse])
+async def get_event_staff(
+    event_id: int,
+    db: AsyncSession = Depends(get_db),
+    current_user: User = Depends(check_organizer)
+):
+    # 1. Verify event ownership
+    event_res = await db.execute(
+        select(Event).where(Event.id == event_id, Event.organizer_id == current_user.id)
+    )
+    if not event_res.scalar_one_or_none():
+        raise HTTPException(status_code=404, detail="Event not found")
+
+    # 2. Join with User to get details
+    result = await db.execute(
+        select(EventStaff, User.full_name, User.email)
+        .join(User, EventStaff.user_id == User.id)
+        .where(EventStaff.event_id == event_id)
+    )
+    
+    staff_list = []
+    for row in result.all():
+        staff, full_name, email = row
+        staff_list.append({
+            "id": staff.id,
+            "user_id": staff.user_id,
+            "event_id": staff.event_id,
+            "role": staff.role,
+            "full_name": full_name,
+            "email": email
+        })
+    
+    return staff_list
+
+@router.delete("/events/{event_id}/staff/{staff_id}")
+async def remove_event_staff(
+    event_id: int,
+    staff_id: int,
+    db: AsyncSession = Depends(get_db),
+    current_user: User = Depends(check_organizer)
+):
+    # 1. Verify event ownership
+    event_res = await db.execute(
+        select(Event).where(Event.id == event_id, Event.organizer_id == current_user.id)
+    )
+    if not event_res.scalar_one_or_none():
+        raise HTTPException(status_code=404, detail="Event not found")
+
+    # 2. Find and delete the staff record
+    staff_res = await db.execute(
+        select(EventStaff).where(EventStaff.id == staff_id, EventStaff.event_id == event_id)
+    )
+    staff = staff_res.scalar_one_or_none()
+    if not staff:
+        raise HTTPException(status_code=404, detail="Staff record not found")
+
+    await db.delete(staff)
+    await db.commit()
+    
+    return {"message": "Staff removed successfully"}

@@ -6,6 +6,7 @@ import BottomBar from './components/BottomBar';
 import ManualDrawer from './components/ManualDrawer';
 import StatsView from './components/StatsView';
 import Login from './components/Login';
+import EventSelector from './components/EventSelector';
 import * as api from './api';
 
 const EVENT_ID = import.meta.env.VITE_EVENT_ID || 1;
@@ -21,6 +22,10 @@ function App() {
   const [isLookupOpen, setIsLookupOpen] = useState(false);
   const [isStatsOpen, setIsStatsOpen] = useState(false);
   const [activeGroup, setActiveGroup] = useState(null);
+  const [user, setUser] = useState(null);
+  const [assignments, setAssignments] = useState([]);
+  const [selectedEvent, setSelectedEvent] = useState(null);
+  const [isHandshaking, setIsHandshaking] = useState(false);
 
   const triggerFlash = useCallback((type, message) => {
     setFlash({ type, message });
@@ -32,11 +37,11 @@ function App() {
     setTimeout(() => setFlash(null), 2500); // Longer flash for better feedback
   }, []);
 
-  const syncData = useCallback(async (authToken) => {
-    if (!authToken) return;
+  const syncData = useCallback(async (authToken, eventId) => {
+    if (!authToken || !eventId) return;
     setSyncStatus('syncing');
     try {
-      const data = await api.fetchManifest(EVENT_ID, authToken);
+      const data = await api.fetchManifest(eventId, authToken);
       setManifest(data.tickets);
       
       const checkedIn = data.tickets.filter(t => t.status === 'checked_in' || t.status === 'CHECKED_IN').length;
@@ -49,11 +54,36 @@ function App() {
     }
   }, []);
 
+  const performHandshake = useCallback(async (authToken) => {
+    setIsHandshaking(true);
+    try {
+      const data = await api.handshake(authToken);
+      setUser({ id: data.user_id, name: data.full_name, role: data.role });
+      setAssignments(data.assignments);
+      
+      // Auto-select if only one active assignment
+      const active = data.assignments.filter(a => a.is_active_now);
+      if (active.length === 1) {
+        setSelectedEvent(active[0]);
+      }
+    } catch (err) {
+      console.error('Handshake failed:', err);
+    } finally {
+      setIsHandshaking(false);
+    }
+  }, []);
+
   useEffect(() => {
     if (token) {
-      syncData(token);
+      performHandshake(token);
     }
-  }, [token, syncData]);
+  }, [token, performHandshake]);
+
+  useEffect(() => {
+    if (token && selectedEvent) {
+      syncData(token, selectedEvent.event_id);
+    }
+  }, [token, selectedEvent, syncData]);
 
   const handleLoginSuccess = (newToken) => {
     setToken(newToken);
@@ -62,6 +92,9 @@ function App() {
 
   const handleLogout = () => {
     setToken(null);
+    setUser(null);
+    setAssignments([]);
+    setSelectedEvent(null);
     localStorage.removeItem('ns_token');
   };
 
@@ -100,7 +133,7 @@ function App() {
       setRecentScans(prev => [{ id: payload.ticket_id, time: new Date().toLocaleTimeString() }, ...prev].slice(0, 10));
       
       // Refresh manifest in background
-      syncData(token);
+      syncData(token, selectedEvent.event_id);
 
     } catch (err) {
       console.error('Scan failed:', err);
@@ -114,11 +147,21 @@ function App() {
         triggerFlash('fail', 'NETWORK ERROR');
       }
     }
-  }, [token, flash, triggerFlash, syncData]);
+  }, [token, flash, triggerFlash, syncData, selectedEvent]);
 
-  // If not logged in, show Login screen
+  // 1. If not logged in, show Login screen
   if (!token) {
     return <Login onLoginSuccess={handleLoginSuccess} />;
+  }
+
+  // 2. If no event selected, show Event Selector
+  if (!selectedEvent) {
+    return (
+      <EventSelector 
+        assignments={assignments} 
+        onSelect={(event) => setSelectedEvent(event)} 
+      />
+    );
   }
 
   return (
@@ -126,8 +169,9 @@ function App() {
       <TopBar 
         syncCount={syncStatus === 'syncing' ? 1 : 0} 
         onShowStats={() => setIsStatsOpen(true)} 
-        onSync={() => syncData(token)}
+        onSync={() => syncData(token, selectedEvent.event_id)}
         onLogout={handleLogout}
+        title={selectedEvent.event_title}
       />
       
       <Viewfinder 
