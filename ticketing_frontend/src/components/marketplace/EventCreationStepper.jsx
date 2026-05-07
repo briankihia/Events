@@ -119,7 +119,8 @@ export function EventCreationStepper({ onComplete }) {
           .upload(filePath, bannerFile);
 
         if (uploadError) {
-          throw new Error(`Upload failed: ${uploadError.message}`);
+          console.error("Supabase Upload Error Object:", uploadError);
+          throw new Error(`Upload failed: ${uploadError.message || uploadError.error || JSON.stringify(uploadError)}`);
         }
 
         const { data: { publicUrl } } = supabase.storage
@@ -147,7 +148,9 @@ export function EventCreationStepper({ onComplete }) {
       await api.post("/organizer/events", payload);
       onComplete();
     } catch (err) {
-      setError(err.message || err.response?.data?.detail || "Submission failed. Please try again.");
+      console.error("Event Submission Error:", err);
+      const detail = err.response?.data?.detail;
+      setError(detail ? (typeof detail === 'string' ? detail : JSON.stringify(detail)) : (err.message || "Submission failed. Please try again."));
     } finally {
       setIsLoading(false);
     }
