@@ -5,16 +5,17 @@ import Viewfinder from './components/Viewfinder';
 import BottomBar from './components/BottomBar';
 import ManualDrawer from './components/ManualDrawer';
 import StatsView from './components/StatsView';
+import Login from './components/Login';
 import * as api from './api';
 
 const EVENT_ID = import.meta.env.VITE_EVENT_ID || 1;
 const GATE_ID = import.meta.env.VITE_GATE_ID || 'GATE-MAIN';
 
 function App() {
+  const [token, setToken] = useState(localStorage.getItem('ns_token'));
   const [scannedCount, setScannedCount] = useState(0);
   const [manifest, setManifest] = useState([]);
-  const [token, setToken] = useState(localStorage.getItem('ns_token'));
-  const [syncStatus, setSyncStatus] = useState('idle'); // idle, syncing, error
+  const [syncStatus, setSyncStatus] = useState('idle');
   const [recentScans, setRecentScans] = useState([]);
   const [flash, setFlash] = useState(null);
   const [isLookupOpen, setIsLookupOpen] = useState(false);
@@ -28,10 +29,9 @@ function App() {
     } else {
       if (navigator.vibrate) navigator.vibrate([220, 110, 220]);
     }
-    setTimeout(() => setFlash(null), 1200);
+    setTimeout(() => setFlash(null), 2500); // Longer flash for better feedback
   }, []);
 
-  // Sync Manifest
   const syncData = useCallback(async (authToken) => {
     if (!authToken) return;
     setSyncStatus('syncing');
@@ -39,99 +39,87 @@ function App() {
       const data = await api.fetchManifest(EVENT_ID, authToken);
       setManifest(data.tickets);
       
-      // Update scan count from manifest
-      const checkedIn = data.tickets.filter(t => t.status === 'checked_in').length;
+      const checkedIn = data.tickets.filter(t => t.status === 'checked_in' || t.status === 'CHECKED_IN').length;
       setScannedCount(checkedIn);
       
       setSyncStatus('idle');
-      console.log(`Synced ${data.tickets.length} tickets`);
     } catch (err) {
       console.error('Sync failed:', err);
       setSyncStatus('error');
     }
   }, []);
 
-  // Initial Auth & Sync (Demo: Auto-login if no token)
   useEffect(() => {
-    async function init() {
-      let currentToken = token;
-      if (!currentToken) {
-        try {
-          // Demo credentials - in production, this would be a login screen
-          const auth = await api.login('usher@nexus.com', 'password123');
-          currentToken = auth.access_token;
-          setToken(currentToken);
-          localStorage.setItem('ns_token', currentToken);
-        } catch (err) {
-          console.error('Initial login failed:', err);
-          return;
-        }
-      }
-      syncData(currentToken);
+    if (token) {
+      syncData(token);
     }
-    init();
   }, [token, syncData]);
 
-  const doScan = useCallback(async (manualData = null) => {
-    if (!token) {
-      triggerFlash('fail', 'NOT AUTHENTICATED');
-      return;
-    }
+  const handleLoginSuccess = (newToken) => {
+    setToken(newToken);
+    localStorage.setItem('ns_token', newToken);
+  };
+
+  const handleLogout = () => {
+    setToken(null);
+    localStorage.removeItem('ns_token');
+  };
+
+  const doScan = useCallback(async (qrData) => {
+    if (!token) return;
+    if (flash) return; // Prevent double scanning during flash
 
     try {
-      // In a real app, 'qrData' comes from the camera scanner.
-      // For this demo, we simulate a QR payload.
-      let qrPayload;
+      let payload;
       
-      if (manualData) {
-        qrPayload = manualData;
-      } else if (import.meta.env.VITE_ENABLE_MOCK_SCAN === 'true' || import.meta.env.DEV) {
-        // MOCK SCAN: Create a payload for a random ticket from the manifest
-        const validTickets = manifest.filter(t => t.status !== 'checked_in');
-        if (validTickets.length === 0) {
-          triggerFlash('fail', 'NO ACTIVE TICKETS');
-          return;
+      // Parse QR data (Expected to be a JSON string from ticketing frontend)
+      try {
+        if (typeof qrData === 'string') {
+          payload = JSON.parse(qrData);
+        } else {
+          payload = qrData;
         }
-        
-        const target = validTickets[Math.floor(Math.random() * validTickets.length)];
-        
-        // This is a dummy signature for the demo. 
-        qrPayload = {
-          ticket_id: target.ticket_id,
-          user_id: 101, // Mock user
-          timestamp: Math.floor(Date.now() / 1000),
-          nonce: Math.random().toString(36).substring(7),
-          signature: "MOCK_SIG_" + Math.random().toString(16), 
-          gate_id: GATE_ID
-        };
-      } else {
-        // In production without mock enabled, we expect real data from the camera
-        triggerFlash('fail', 'NO DATA SCANNED');
+      } catch (e) {
+        console.error('QR Parse Error:', e);
+        triggerFlash('fail', 'INVALID QR FORMAT');
         return;
       }
 
+      // Add gate_id to payload for tracking
+      const finalData = {
+        ...payload,
+        gate_id: GATE_ID
+      };
+
       // 1. Call Backend Validation
-      const result = await api.validateTicket(qrPayload, token);
+      const result = await api.validateTicket(finalData, token);
       
       // 2. Success Logic
-      triggerFlash('ok', `TICKET #${qrPayload.ticket_id} VERIFIED`);
+      triggerFlash('ok', `TICKET #${payload.ticket_id} VERIFIED`);
       setScannedCount(prev => prev + 1);
-      setRecentScans(prev => [{ id: qrPayload.ticket_id, time: new Date().toLocaleTimeString() }, ...prev].slice(0, 8));
+      setRecentScans(prev => [{ id: payload.ticket_id, time: new Date().toLocaleTimeString() }, ...prev].slice(0, 10));
       
-      // Refresh manifest to get latest states
+      // Refresh manifest in background
       syncData(token);
 
     } catch (err) {
       console.error('Scan failed:', err);
+      const detail = err.detail || 'UNKNOWN ERROR';
+      
       if (err.status === 409) {
         triggerFlash('fail', 'ALREADY CHECKED IN');
       } else if (err.status === 400 || err.status === 403) {
-        triggerFlash('fail', 'INVALID SECURITY SEAL');
+        triggerFlash('fail', detail.toUpperCase());
       } else {
         triggerFlash('fail', 'NETWORK ERROR');
       }
     }
-  }, [token, manifest, syncData, triggerFlash]);
+  }, [token, flash, triggerFlash, syncData]);
+
+  // If not logged in, show Login screen
+  if (!token) {
+    return <Login onLoginSuccess={handleLoginSuccess} />;
+  }
 
   return (
     <div id="ns">
@@ -139,13 +127,14 @@ function App() {
         syncCount={syncStatus === 'syncing' ? 1 : 0} 
         onShowStats={() => setIsStatsOpen(true)} 
         onSync={() => syncData(token)}
+        onLogout={handleLogout}
       />
       
       <Viewfinder 
         scannedCount={scannedCount}
         groupInfo={activeGroup}
         flash={flash}
-        onScan={() => doScan()}
+        onScan={(data) => doScan(data)}
       />
       
       <BottomBar 
@@ -156,7 +145,18 @@ function App() {
       <ManualDrawer 
         isOpen={isLookupOpen}
         onClose={() => setIsLookupOpen(false)}
-        onSelect={(t) => doScan(t)}
+        onSelect={(t) => {
+            // Manual selection simulates scanning the ticket ID
+            // but for real production, it should probably just be a check-in call
+            // We'll treat it as a scan with mock signature for staff convenience
+            doScan({ 
+                ticket_id: t.ticket_id, 
+                user_id: 0, 
+                timestamp: Math.floor(Date.now()/1000), 
+                nonce: 'MANUAL', 
+                signature: 'MANUAL_OVERRIDE' 
+            });
+        }}
       />
 
       <StatsView 
