@@ -55,7 +55,7 @@ async def validate_ticket(
     result = await db.execute(
         select(Ticket)
         .where(Ticket.id == request.ticket_id)
-        .options(selectinload(Ticket.event))
+        .options(selectinload(Ticket.event), selectinload(Ticket.owner))
     )
     ticket = result.scalar_one_or_none()
     
@@ -114,7 +114,9 @@ async def validate_ticket(
     return {
         "status": "success",
         "message": "Verification successful. Access Granted.",
-        "checked_in_at": ticket.checked_in_at
+        "checked_in_at": ticket.checked_in_at,
+        "buyer_name": ticket.owner.full_name if ticket.owner else "Guest",
+        "buyer_email": ticket.owner.email if ticket.owner else "No Email"
     }
 
 @router.get("/sync/{event_id}", response_model=GateSyncResponse)

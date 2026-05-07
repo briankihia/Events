@@ -128,9 +128,14 @@ function App() {
       const result = await api.validateTicket(finalData, token);
       
       // 2. Success Logic
-      triggerFlash('ok', `TICKET #${payload.ticket_id} VERIFIED`);
+      triggerFlash('ok', `${result.buyer_name || 'TICKET'} VERIFIED`);
       setScannedCount(prev => prev + 1);
-      setRecentScans(prev => [{ id: payload.ticket_id, time: new Date().toLocaleTimeString() }, ...prev].slice(0, 10));
+      setRecentScans(prev => [{ 
+        id: payload.ticket_id, 
+        name: result.buyer_name,
+        email: result.buyer_email,
+        time: new Date().toLocaleTimeString() 
+      }, ...prev].slice(0, 10));
       
       // Refresh manifest in background
       syncData(token, selectedEvent.event_id);

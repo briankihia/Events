@@ -162,6 +162,8 @@ class CheckInResponse(BaseModel):
     status: str
     message: str
     checked_in_at: datetime
+    buyer_name: Optional[str] = None
+    buyer_email: Optional[str] = None
 
 # Staff Management Schemas
 class StaffAddRequest(BaseModel):

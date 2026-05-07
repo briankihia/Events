@@ -101,8 +101,8 @@ const StatsView = ({ isOpen, onClose, scannedCount, recentScans, manifest }) => 
                 borderBottom: i < displayScans.length - 1 ? '1px solid rgba(255,255,255,.05)' : 'none'
               }}>
                 <div>
-                  <div style={{ fontSize: '13px', fontWeight: '600', color: '#fff' }}>{t.full_name || t.id}</div>
-                  <div style={{ fontSize: '9px', color: 'rgba(255,255,255,.28)', marginTop: '2px' }}>#{t.ticket_id || t.id} · {t.time || 'ALREADY IN'}</div>
+                  <div style={{ fontSize: '13px', fontWeight: '600', color: '#fff' }}>{t.name || t.full_name || `Ticket #${t.id}`}</div>
+                  <div style={{ fontSize: '9px', color: 'rgba(255,255,255,.28)', marginTop: '2px' }}>{t.email || t.id} · {t.time || 'ALREADY IN'}</div>
                 </div>
                 <div style={{
                   width: '22px',
