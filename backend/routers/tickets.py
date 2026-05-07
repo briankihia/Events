@@ -1,3 +1,4 @@
+import os
 from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy import select
@@ -121,8 +122,7 @@ async def generate_qr(
         raise HTTPException(status_code=403, detail=f"Hardware signature verification failed: {str(e)}")
     
     # Generate signed payload (The Seal)
-    # In production, this key would be in .env
-    MASTER_PRIVATE_KEY = "6b86b273ff34fce19d6b804eff5a3f5747ada4eaa22f1d49c01e52ddb7875b4b"
+    MASTER_PRIVATE_KEY = os.getenv("MASTER_PRIVATE_KEY", "6b86b273ff34fce19d6b804eff5a3f5747ada4eaa22f1d49c01e52ddb7875b4b")
     
     timestamp = int(time.time())
     nonce = secrets.token_hex(8)

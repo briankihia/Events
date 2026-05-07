@@ -1,5 +1,5 @@
-import React, { useEffect, useRef } from 'react';
-import { Html5QrcodeScanner, Html5QrcodeSupportedFormats } from 'html5-qrcode';
+import React, { useEffect, useRef, useState } from 'react';
+import { Html5Qrcode, Html5QrcodeSupportedFormats } from 'html5-qrcode';
 
 const Viewfinder = ({ 
   scannedCount, 
@@ -7,40 +7,56 @@ const Viewfinder = ({
   flash, 
   onScan 
 }) => {
+  const [cameraStatus, setCameraStatus] = useState('idle'); // idle, starting, running, error
+  const [errorMessage, setErrorMessage] = useState(null);
   const scannerRef = useRef(null);
 
-  useEffect(() => {
-    // Only initialize scanner once
-    if (!scannerRef.current) {
-        const scanner = new Html5QrcodeScanner(
-            "qr-reader", 
-            { 
-                fps: 10, 
-                qrbox: { width: 250, height: 250 },
-                aspectRatio: 1.0,
-                formatsToSupport: [ Html5QrcodeSupportedFormats.QR_CODE ]
-            }, 
-            /* verbose= */ false
-        );
+  const startCamera = async () => {
+    setCameraStatus('starting');
+    setErrorMessage(null);
+    try {
+      if (!scannerRef.current) {
+        scannerRef.current = new Html5Qrcode("qr-reader");
+      }
 
-        scanner.render(
-            (decodedText) => {
-                // When code is scanned
-                onScan(decodedText);
-            }, 
-            (error) => {
-                // Only log unexpected errors
-            }
-        );
-        
-        scannerRef.current = scanner;
+      const qrConfig = {
+        fps: 10,
+        qrbox: { width: 250, height: 250 },
+      };
+
+      await scannerRef.current.start(
+        { facingMode: "environment" },
+        qrConfig,
+        (decodedText) => {
+          onScan(decodedText);
+        },
+        (errorMessage) => {
+          // Normal scanning noise, ignore
+        }
+      );
+      setCameraStatus('running');
+    } catch (err) {
+      console.error("Camera start failed:", err);
+      setCameraStatus('error');
+      setErrorMessage(err.message || "Could not access camera. Check permissions.");
     }
+  };
+
+  const stopCamera = async () => {
+    if (scannerRef.current && scannerRef.current.isScanning) {
+      await scannerRef.current.stop();
+      setCameraStatus('idle');
+    }
+  };
+
+  useEffect(() => {
+    // Attempt to start camera on mount
+    startCamera();
 
     return () => {
-        // Cleanup is handled by the library usually, 
-        // but we keep the ref to prevent multiple initializations
+      stopCamera();
     };
-  }, [onScan]);
+  }, []);
 
   return (
     <div id="viewfinder" style={{
@@ -50,8 +66,47 @@ const Viewfinder = ({
       background: '#000',
       animation: flash?.type === 'ok' ? 'flashGreen .65s ease' : flash?.type === 'fail' ? 'flashRed .65s ease' : 'none'
     }}>
-      {/* Real Camera Feed */}
-      <div id="qr-reader" style={{ width: '100%', height: '100%' }}></div>
+      {/* Real Camera Feed Container */}
+      <div id="qr-reader" style={{ width: '100%', height: '100%', objectFit: 'cover' }}></div>
+
+      {/* Overlay UI when camera is not running */}
+      {cameraStatus !== 'running' && (
+        <div style={{
+          position: 'absolute',
+          inset: 0,
+          display: 'flex',
+          flexDirection: 'column',
+          alignItems: 'center',
+          justifyContent: 'center',
+          zIndex: 10,
+          background: 'rgba(0,0,0,0.8)',
+          padding: '20px',
+          textAlign: 'center'
+        }}>
+          {cameraStatus === 'starting' ? (
+            <div style={{ color: '#00ff88', fontSize: '14px', letterSpacing: '2px' }}>INITIALIZING OPTICS...</div>
+          ) : (
+            <>
+              <div style={{ color: '#ff2244', fontSize: '12px', marginBottom: '16px' }}>{errorMessage || "CAMERA OFFLINE"}</div>
+              <button 
+                onClick={startCamera}
+                style={{
+                  background: '#00ff88',
+                  color: '#000',
+                  border: 'none',
+                  borderRadius: '6px',
+                  padding: '12px 24px',
+                  fontSize: '11px',
+                  fontWeight: '700',
+                  cursor: 'pointer'
+                }}
+              >
+                ENABLE CAMERA
+              </button>
+            </>
+          )}
+        </div>
+      )}
 
       {/* scanline texture */}
       <div style={{
@@ -127,33 +182,33 @@ const Viewfinder = ({
           alignItems: 'center',
           justifyContent: 'center',
           zIndex: 15,
-          background: flash.type === 'ok' ? 'rgba(0,255,136,0.1)' : 'rgba(255,40,70,0.1)'
+          background: flash.type === 'ok' ? 'rgba(0,255,136,0.15)' : 'rgba(255,40,70,0.15)',
+          backdropFilter: 'blur(4px)'
         }}>
-          <div id="flashicon" style={{ position: 'relative', marginBottom: '18px' }}>
-            <div style={{
+          <div style={{
               width: '100px',
               height: '100px',
               borderRadius: '50%',
               display: 'flex',
               alignItems: 'center',
               justifyContent: 'center',
-              background: 'rgba(0,0,0,0.8)',
+              background: 'rgba(0,0,0,0.85)',
               border: `2px solid ${flash.type === 'ok' ? '#00ff88' : '#ff2244'}`,
-              animation: 'popIn .35s cubic-bezier(.34,1.56,.64,1)'
-            }}>
-              <svg width="52" height="52" viewBox="0 0 52 52" fill="none">
-                {flash.type === 'ok' ? (
-                  <path d="M12 26L22 36L40 16" stroke="#00ff88" strokeWidth="3.5" strokeLinecap="round" strokeLinejoin="round" />
-                ) : (
-                  <path d="M14 14L34 34M34 14L14 34" stroke="#ff2244" strokeWidth="3.5" strokeLinecap="round" />
-                )}
-              </svg>
-            </div>
+              animation: 'popIn .35s cubic-bezier(.34,1.56,.64,1)',
+              boxShadow: flash.type === 'ok' ? '0 0 30px rgba(0,255,136,0.2)' : '0 0 30px rgba(255,40,70,0.2)'
+          }}>
+            <svg width="52" height="52" viewBox="0 0 52 52" fill="none">
+              {flash.type === 'ok' ? (
+                <path d="M12 26L22 36L40 16" stroke="#00ff88" strokeWidth="4" strokeLinecap="round" strokeLinejoin="round" />
+              ) : (
+                <path d="M14 14L34 34M34 14L14 34" stroke="#ff2244" strokeWidth="4" strokeLinecap="round" />
+              )}
+            </svg>
           </div>
-          <span style={{ fontSize: '22px', fontWeight: '700', letterSpacing: '5px', color: flash.type === 'ok' ? '#00ff88' : '#ff2244' }}>
-            {flash.type === 'ok' ? 'VERIFIED' : 'INVALID'}
+          <span style={{ fontSize: '24px', fontWeight: '900', letterSpacing: '8px', color: flash.type === 'ok' ? '#00ff88' : '#ff2244', marginTop: '20px', textShadow: '0 0 10px rgba(0,0,0,0.5)' }}>
+            {flash.type === 'ok' ? 'VERIFIED' : 'FAILED'}
           </span>
-          <span style={{ fontSize: '10px', marginTop: '8px', letterSpacing: '1px', color: '#fff', background: 'rgba(0,0,0,0.5)', padding: '4px 10px', borderRadius: '4px' }}>
+          <span style={{ fontSize: '11px', marginTop: '12px', letterSpacing: '1px', color: '#fff', background: 'rgba(0,0,0,0.7)', padding: '6px 14px', borderRadius: '4px', maxWidth: '80%', textAlign: 'center' }}>
             {flash.message}
           </span>
         </div>
