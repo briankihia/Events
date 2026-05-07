@@ -5,6 +5,7 @@ from sqlalchemy.orm import selectinload
 from typing import List
 from datetime import datetime
 
+import os
 from database import get_db
 from models import Ticket, User, TicketStatus, UserRole, Event, EventStaff
 from schemas import GateValidateRequest, GateSyncResponse, CheckInResponse, TicketSyncInfo
@@ -12,7 +13,7 @@ from routers.auth import get_current_user
 from utils.crypto import verify_qr_payload
 
 # The public key corresponding to the backend's master private key
-MASTER_PUBLIC_KEY = "03fdf4907810a9f5d9462a1ae09feee5ab205d32798b0ffcc379442021f84c5bbf"
+MASTER_PUBLIC_KEY = os.getenv("MASTER_PUBLIC_KEY", "03fdf4907810a9f5d9462a1ae09feee5ab205d32798b0ffcc379442021f84c5bbf")
 
 router = APIRouter(prefix="/api/v1/gate", tags=["Gate / Scanner Ops"])
 

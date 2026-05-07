@@ -19,7 +19,11 @@ logger.info("Environment variables loaded.")
 app = FastAPI(title="Nexus-Secure API", version="1.0.0")
 
 # CORS configuration
-CORS_ORIGINS = os.getenv("CORS_ORIGINS", "http://localhost:5173").split(",")
+# In production, set this to your frontend URLs (e.g., https://ticketing-q5nf.vercel.app)
+CORS_ORIGINS = os.getenv(
+    "CORS_ORIGINS", 
+    "http://localhost:5173,http://localhost:5174,https://ticketing-q5nf.vercel.app,https://ticketing-frontend.vercel.app"
+).split(",")
 
 app.add_middleware(
     CORSMiddleware,
