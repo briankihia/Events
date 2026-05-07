@@ -5,11 +5,11 @@ import enum
 from database import Base
 
 class UserRole(str, enum.Enum):
-    ORGANIZER = "organizer"
-    BUYER = "buyer"
-    AGENT = "agent"
-    STAFF = "staff"
-    USHER = "usher"
+    ORGANIZER = "ORGANIZER"
+    BUYER = "BUYER"
+    AGENT = "AGENT"
+    STAFF = "STAFF"
+    USHER = "USHER"
 
 
 class TicketStatus(str, enum.Enum):
