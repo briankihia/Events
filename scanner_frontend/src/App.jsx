@@ -151,16 +151,23 @@ function App() {
 
   // 1. If not logged in, show Login screen
   if (!token) {
-    return <Login onLoginSuccess={handleLoginSuccess} />;
+    return (
+      <div id="ns">
+        <Login onLoginSuccess={handleLoginSuccess} />
+      </div>
+    );
   }
 
   // 2. If no event selected, show Event Selector
   if (!selectedEvent) {
     return (
-      <EventSelector 
-        assignments={assignments} 
-        onSelect={(event) => setSelectedEvent(event)} 
-      />
+      <div id="ns">
+        <EventSelector 
+          assignments={assignments} 
+          onSelect={(event) => setSelectedEvent(event)} 
+          onLogout={handleLogout}
+        />
+      </div>
     );
   }
 
@@ -189,6 +196,7 @@ function App() {
       <ManualDrawer 
         isOpen={isLookupOpen}
         onClose={() => setIsLookupOpen(false)}
+        manifest={manifest}
         onSelect={(t) => {
             // Manual selection simulates scanning the ticket ID
             // but for real production, it should probably just be a check-in call
@@ -208,6 +216,7 @@ function App() {
         onClose={() => setIsStatsOpen(false)}
         scannedCount={scannedCount}
         recentScans={recentScans}
+        manifest={manifest}
       />
     </div>
   );

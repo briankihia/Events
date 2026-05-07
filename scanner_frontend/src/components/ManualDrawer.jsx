@@ -1,25 +1,24 @@
 import React, { useState, useEffect } from 'react';
-import { ATTENDEES } from '../data/attendees';
 
-const ManualDrawer = ({ isOpen, onClose, onSelect }) => {
+const ManualDrawer = ({ isOpen, onClose, onSelect, manifest }) => {
   const [searchTab, setSearchTab] = useState('name');
   const [query, setQuery] = useState('');
   const [results, setResults] = useState([]);
 
   useEffect(() => {
-    if (!query.trim()) {
+    if (!query.trim() || !manifest) {
       setResults([]);
       return;
     }
 
     const q = query.toLowerCase().trim();
-    const found = ATTENDEES.filter(a => 
+    const found = manifest.filter(a => 
       searchTab === 'name' 
-        ? a.name.toLowerCase().includes(q) 
-        : a.phone.includes(q)
+        ? a.full_name?.toLowerCase().includes(q) 
+        : a.phone_number?.includes(q)
     );
     setResults(found);
-  }, [query, searchTab]);
+  }, [query, searchTab, manifest]);
 
   if (!isOpen) return null;
 
@@ -100,10 +99,10 @@ const ManualDrawer = ({ isOpen, onClose, onSelect }) => {
 
         <div id="searchresults" style={{ overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: '8px', maxHeight: '220px' }}>
           {results.length > 0 ? (
-            results.map(a => (
+            results.map(t => (
               <div 
-                key={a.id}
-                onClick={() => onSelect(a)}
+                key={t.ticket_id}
+                onClick={() => onSelect(t)}
                 style={{
                   background: 'rgba(255,255,255,.04)',
                   border: '1px solid rgba(255,255,255,.07)',
@@ -113,15 +112,16 @@ const ManualDrawer = ({ isOpen, onClose, onSelect }) => {
                   display: 'flex',
                   justifyContent: 'space-between',
                   alignItems: 'center',
+                  opacity: (t.status === 'checked_in' || t.status === 'CHECKED_IN') ? 0.6 : 1
                 }}
                 onMouseEnter={(e) => e.currentTarget.style.background = 'rgba(0,255,136,.07)'}
                 onMouseLeave={(e) => e.currentTarget.style.background = 'rgba(255,255,255,.04)'}
               >
                 <div>
-                  <div style={{ fontSize: '13px', fontWeight: '600', marginBottom: '4px', color: '#fff' }}>{a.name}</div>
+                  <div style={{ fontSize: '13px', fontWeight: '600', marginBottom: '4px', color: '#fff' }}>{t.full_name}</div>
                   <div style={{ fontSize: '10px', color: 'rgba(255,255,255,.32)' }}>
-                    {a.phone} · Gate {a.gate}
-                    {a.groupSize > 1 && <span style={{ color: '#00ff88' }}> ×{a.groupSize} group</span>}
+                    #{t.ticket_id} · {t.phone_number || 'No Phone'}
+                    {(t.status === 'checked_in' || t.status === 'CHECKED_IN') && <span style={{ color: '#00ff88', marginLeft: '8px' }}>[IN]</span>}
                   </div>
                 </div>
                 <span style={{ color: '#00ff88', fontSize: '18px' }}>→</span>

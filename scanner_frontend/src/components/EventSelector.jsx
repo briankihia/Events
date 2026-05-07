@@ -1,6 +1,6 @@
 import React from 'react';
 
-const EventSelector = ({ assignments, onSelect }) => {
+const EventSelector = ({ assignments, onSelect, onLogout }) => {
   return (
     <div className="login-container" style={{ padding: '20px', display: 'flex', flexDirection: 'column', gap: '20px' }}>
       <div className="login-header">
@@ -48,13 +48,22 @@ const EventSelector = ({ assignments, onSelect }) => {
         )}
       </div>
 
-      <button 
-        onClick={() => window.location.reload()} 
-        className="login-btn" 
-        style={{ marginTop: '20px', background: 'transparent', border: '1px solid rgba(255,255,255,0.1)' }}
-      >
-        REFRESH LIST
-      </button>
+      <div style={{ display: 'flex', gap: '10px', marginTop: '20px' }}>
+        <button 
+          onClick={() => window.location.reload()} 
+          className="login-btn" 
+          style={{ flex: 1, background: 'transparent', border: '1px solid rgba(255,255,255,0.1)' }}
+        >
+          REFRESH
+        </button>
+        <button 
+          onClick={onLogout} 
+          className="login-btn" 
+          style={{ flex: 1, background: 'rgba(255,50,50,0.1)', color: '#ff6666', border: '1px solid rgba(255,50,50,0.3)' }}
+        >
+          LOGOUT
+        </button>
+      </div>
     </div>
   );
 };

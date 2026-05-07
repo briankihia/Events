@@ -1,11 +1,13 @@
 import React from 'react';
-import { TOTAL_EXPECTED, ATTENDEES } from '../data/attendees';
 
-const StatsView = ({ isOpen, onClose, scannedCount, recentScans }) => {
+const StatsView = ({ isOpen, onClose, scannedCount, recentScans, manifest }) => {
   if (!isOpen) return null;
 
-  const pct = Math.min(100, Math.round((scannedCount / TOTAL_EXPECTED) * 100));
-  const displayScans = recentScans.length > 0 ? recentScans : ATTENDEES.slice(0, 5);
+  const totalExpected = manifest ? manifest.length : 0;
+  const pct = totalExpected > 0 ? Math.min(100, Math.round((scannedCount / totalExpected) * 100)) : 0;
+  
+  // Use manifest for recent scans if none provided, or just use provided recentScans
+  const displayScans = recentScans.length > 0 ? recentScans : (manifest ? manifest.filter(t => t.status === 'checked_in' || t.status === 'CHECKED_IN').slice(0, 5) : []);
 
   return (
     <div id="statsview" style={{
@@ -69,11 +71,11 @@ const StatsView = ({ isOpen, onClose, scannedCount, recentScans }) => {
           </div>
           <div style={{ background: 'rgba(255,255,255,.04)', border: '1px solid rgba(255,255,255,.07)', borderRadius: '10px', padding: '14px 13px' }}>
             <div style={{ fontSize: '8px', letterSpacing: '2px', color: 'rgba(255,255,255,.28)', marginBottom: '7px' }}>EXPECTED</div>
-            <div style={{ fontSize: '28px', fontWeight: '700', color: 'rgba(255,255,255,.5)' }}>{TOTAL_EXPECTED}</div>
+            <div style={{ fontSize: '28px', fontWeight: '700', color: 'rgba(255,255,255,.5)' }}>{totalExpected}</div>
           </div>
           <div style={{ background: 'rgba(255,255,255,.04)', border: '1px solid rgba(255,255,255,.07)', borderRadius: '10px', padding: '14px 13px' }}>
             <div style={{ fontSize: '8px', letterSpacing: '2px', color: 'rgba(255,255,255,.28)', marginBottom: '7px' }}>REMAINING</div>
-            <div style={{ fontSize: '28px', fontWeight: '700', color: '#ffd060' }}>{TOTAL_EXPECTED - scannedCount}</div>
+            <div style={{ fontSize: '28px', fontWeight: '700', color: '#ffd060' }}>{totalExpected - scannedCount}</div>
           </div>
           <div style={{ background: 'rgba(255,255,255,.04)', border: '1px solid rgba(255,255,255,.07)', borderRadius: '10px', padding: '14px 13px' }}>
             <div style={{ fontSize: '8px', letterSpacing: '2px', color: 'rgba(255,255,255,.28)', marginBottom: '7px' }}>CAPACITY</div>
@@ -90,8 +92,8 @@ const StatsView = ({ isOpen, onClose, scannedCount, recentScans }) => {
         <div style={{ background: 'rgba(0,255,136,.04)', border: '1px solid rgba(0,255,136,.1)', borderRadius: '10px', padding: '14px' }}>
           <div style={{ fontSize: '8px', letterSpacing: '2px', color: 'rgba(0,255,136,.45)', marginBottom: '12px' }}>RECENT SCANS</div>
           <div id="recentlist">
-            {displayScans.map((a, i) => (
-              <div key={`${a.id}-${i}`} style={{
+            {displayScans.map((t, i) => (
+              <div key={`${t.ticket_id || i}`} style={{
                 display: 'flex',
                 justifyContent: 'space-between',
                 alignItems: 'center',
@@ -99,8 +101,8 @@ const StatsView = ({ isOpen, onClose, scannedCount, recentScans }) => {
                 borderBottom: i < displayScans.length - 1 ? '1px solid rgba(255,255,255,.05)' : 'none'
               }}>
                 <div>
-                  <div style={{ fontSize: '13px', fontWeight: '600', color: '#fff' }}>{a.name}</div>
-                  <div style={{ fontSize: '9px', color: 'rgba(255,255,255,.28)', marginTop: '2px' }}>{a.id} · Gate {a.gate}</div>
+                  <div style={{ fontSize: '13px', fontWeight: '600', color: '#fff' }}>{t.full_name || t.id}</div>
+                  <div style={{ fontSize: '9px', color: 'rgba(255,255,255,.28)', marginTop: '2px' }}>#{t.ticket_id || t.id} · {t.time || 'ALREADY IN'}</div>
                 </div>
                 <div style={{
                   width: '22px',

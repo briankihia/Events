@@ -38,13 +38,15 @@ const TopBar = ({ syncCount, onShowStats, onSync, onLogout, title }) => {
         <button 
           onClick={onLogout}
           style={{
-            background: 'none',
-            border: 'none',
-            color: 'rgba(255,255,255,.2)',
-            fontSize: '8px',
+            background: 'rgba(255,50,50,0.1)',
+            border: '1px solid rgba(255,50,50,0.3)',
+            borderRadius: '4px',
+            color: '#ff6666',
+            fontSize: '9px',
             letterSpacing: '1px',
             cursor: 'pointer',
-            padding: '4px'
+            padding: '4px 8px',
+            marginRight: '8px'
           }}
         >
           LOGOUT
