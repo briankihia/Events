@@ -16,6 +16,8 @@ class UserResponse(UserBase):
     id: int
     is_active: bool
     is_verified: bool
+    mfa_verified: bool = False
+
 
     class Config:
         from_attributes = True
@@ -138,6 +140,10 @@ class Token(BaseModel):
 class TokenData(BaseModel):
     email: Optional[str] = None
     role: Optional[str] = None
+
+class MFAVerifyRequest(BaseModel):
+    code: str
+
 
 # Gate Schemas
 class GateValidateRequest(BaseModel):

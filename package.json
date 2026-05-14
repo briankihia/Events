@@ -1,0 +1,16 @@
+{
+  "name": "nexus-ticketing-monorepo",
+  "private": true,
+  "workspaces": [
+    "apps/*",
+    "packages/*"
+  ],
+  "scripts": {
+    "dev:marketplace": "npm run dev -w @nexus/marketplace",
+    "dev:portal": "npm run dev -w @nexus/portal",
+    "dev:admin": "npm run dev -w @nexus/admin",
+    "dev:scanner": "npm run dev -w @nexus/scanner",
+    "build": "npm run build --workspaces",
+    "install:all": "npm install"
+  }
+}

@@ -1,4 +1,4 @@
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, status
 from typing import List
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy import select
@@ -14,7 +14,10 @@ router = APIRouter()
 async def check_agent(user: User = Depends(get_current_user)):
     if user.role != UserRole.AGENT:
         raise HTTPException(status_code=403, detail="Only agents can access this area")
+    if not getattr(user, "mfa_verified", False):
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="MFA verification required")
     return user
+
 
 @router.get("/queue", response_model=List[KYCRequestResponse])
 async def get_verification_queue(
