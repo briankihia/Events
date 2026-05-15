@@ -163,6 +163,32 @@ function App() {
     );
   }
 
+  // 1.5. If logged in but role is unauthorized
+  const authorizedRoles = ['usher', 'staff', 'organizer'];
+  if (user && !authorizedRoles.includes(user.role)) {
+    return (
+      <div id="ns" style={{ 
+        height: '100vh', display: 'flex', flexDirection: 'column', 
+        alignItems: 'center', justifyContent: 'center', background: '#050505', color: '#fff', textAlign: 'center', padding: '20px' 
+      }}>
+        <div style={{ fontSize: '48px', marginBottom: '20px' }}>🔐</div>
+        <h2 style={{ color: '#ff2244', marginBottom: '10px' }}>Unauthorized Terminal</h2>
+        <p style={{ color: 'rgba(255,255,255,0.4)', fontSize: '13px', marginBottom: '30px' }}>
+          This device is restricted to event staff only. <br/> Your account ({user.role}) is not authorized for gate ops.
+        </p>
+        <button 
+          onClick={handleLogout}
+          style={{ 
+            background: 'transparent', border: '1px solid rgba(255,255,255,0.2)', 
+            color: '#fff', padding: '12px 24px', borderRadius: '8px', cursor: 'pointer' 
+          }}
+        >
+          Return to Identity Provider
+        </button>
+      </div>
+    );
+  }
+
   // 2. If no event selected, show Event Selector
   if (!selectedEvent) {
     return (

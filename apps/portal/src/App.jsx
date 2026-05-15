@@ -1,5 +1,5 @@
 import { useState, useEffect } from "react";
-import { THEME, CSS, Divider, AuthProvider, useAuth } from "@nexus/shared";
+import { THEME, CSS, Divider, Button, AuthProvider, useAuth } from "@nexus/shared";
 import { OrganizerDashboard } from "./components/marketplace/OrganizerDashboard";
 import { CommandPalette } from "./components/secure/CommandPalette";
 import { AuthModal } from "./components/auth/AuthModal";
@@ -211,7 +211,15 @@ function AppContent() {
         padding: "40px 24px",
         minHeight: "calc(100vh - 64px)"
       }}>
-        {activeView === "organizer" && <OrganizerDashboard />}
+        {activeView === "organizer" && user?.role === "organizer" && <OrganizerDashboard />}
+        {user && user.role !== "organizer" && (
+          <div style={{ textAlign: "center", padding: 100 }}>
+            <div style={{ fontSize: 40, marginBottom: 20 }}>🚫</div>
+            <h2 style={{ marginBottom: 10 }}>Unauthorized Access</h2>
+            <p style={{ color: THEME.textSecondary, marginBottom: 24 }}>This portal is reserved for Event Organizers.</p>
+            <Button variant="ghost" onClick={logout}>Sign Out</Button>
+          </div>
+        )}
         {!user && !loading && (
           <div style={{ textAlign: "center", padding: 100 }}>
             <h2 style={{ marginBottom: 20 }}>Organizer Access Required</h2>

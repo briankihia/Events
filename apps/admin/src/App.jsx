@@ -1,5 +1,5 @@
 import { useState, useEffect } from "react";
-import { THEME, CSS, Divider, AuthProvider, useAuth } from "@nexus/shared";
+import { THEME, CSS, Divider, Button, AuthProvider, useAuth } from "@nexus/shared";
 import { AgentDashboard } from "./components/secure/AgentDashboard";
 import { CommandPalette } from "./components/secure/CommandPalette";
 import { AuthModal } from "./components/auth/AuthModal";
@@ -211,9 +211,17 @@ function AppContent() {
         padding: "40px 24px",
         minHeight: "calc(100vh - 64px)"
       }}>
-        {activeView === "agent" && (
+        {activeView === "agent" && user?.role === "agent" && (
           <div style={{ maxWidth: 720, margin: "0 auto" }}>
             <AgentDashboard />
+          </div>
+        )}
+        {user && user.role !== "agent" && (
+          <div style={{ textAlign: "center", padding: 100 }}>
+            <div style={{ fontSize: 40, marginBottom: 20 }}>🚫</div>
+            <h2 style={{ marginBottom: 10 }}>Unauthorized Access</h2>
+            <p style={{ color: THEME.textSecondary, marginBottom: 24 }}>This terminal is restricted to Nexus Field Agents only.</p>
+            <Button variant="ghost" onClick={logout}>Sign Out</Button>
           </div>
         )}
         {!user && !loading && (
