@@ -1,4 +1,4 @@
-import { THEME } from "../../constants/theme";
+import { THEME } from "@nexus/shared";
 
 export function Sparkline({ data, color = THEME.emerald, height = 36 }) {
   const w = 120, h = height;

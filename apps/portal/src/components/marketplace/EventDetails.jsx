@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { THEME, CSS } from "../../constants/theme";
+import { THEME, CSS } from "@nexus/shared";
 import { Badge } from "../common/Badge";
 import { Button } from "../common/Button";
 import { Divider } from "../common/Divider";

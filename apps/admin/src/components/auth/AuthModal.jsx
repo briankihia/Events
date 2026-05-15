@@ -1,8 +1,8 @@
 import { useState } from "react";
-import { THEME, CSS } from "../../constants/theme";
+import { THEME, CSS, useAuth } from "@nexus/shared";
 import { motion, AnimatePresence } from "framer-motion";
 import { LogIn, UserPlus, X, Mail, Lock, User as UserIcon, ShieldCheck } from "lucide-react";
-import { useAuth } from "../../context/AuthContext";
+// import { useAuth } from "../../context/AuthContext";
 
 export function AuthModal({ isOpen, onClose }) {
   const [isLogin, setIsLogin] = useState(true);

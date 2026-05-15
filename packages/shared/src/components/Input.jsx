@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { THEME, CSS } from "../../constants/theme";
+import { THEME, CSS } from "../constants/theme";
 
 export function Input({ label, placeholder, value, onChange, type = "text", hint, required, mono, style }) {
   const [focused, setFocused] = useState(false);

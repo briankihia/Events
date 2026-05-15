@@ -1,9 +1,9 @@
 import { useState, useRef } from "react";
-import { THEME, CSS } from "../../constants/theme";
+import { THEME, CSS, api } from "@nexus/shared";
 import { Button } from "../common/Button";
 import { Input } from "../common/Input";
 import { SectionLabel } from "../common/SectionLabel";
-import api from "../../utils/api";
+// import api from "../../utils/api"; // Handled by shared package above
 import { supabase } from "../../utils/supabase";
 
 const STEPS = ["Event Details", "Media & Venue", "Ticket Tiers", "Security Policy", "Review"];

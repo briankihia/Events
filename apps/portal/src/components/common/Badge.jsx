@@ -1,4 +1,4 @@
-import { THEME } from "../../constants/theme";
+import { THEME, CSS } from "@nexus/shared";
 
 export function Badge({ children, variant = "neutral", size = "sm", style = {} }) {
   const variants = {

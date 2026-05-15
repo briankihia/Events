@@ -1,4 +1,4 @@
-import { THEME, CSS } from "../../constants/theme";
+import { THEME, CSS } from "../constants/theme";
 
 export function SectionLabel({ children, style = {} }) {
   return (

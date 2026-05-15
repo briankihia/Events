@@ -1,14 +1,13 @@
 import { useState, useCallback, useEffect } from "react";
-import { THEME, CSS } from "../../constants/theme";
+import { THEME, CSS, api, useAuth } from "@nexus/shared";
 import { Badge } from "../common/Badge";
 import { SectionLabel } from "../common/SectionLabel";
 import { Button } from "../common/Button";
 import { BiometricScanner } from "./BiometricScanner";
 import { CarouselSlide } from "./CarouselSlide";
 import { TransferModal } from "./TransferModal";
-import api from "../../utils/api";
+// import api from "../../utils/api"; // Handled by shared package above
 import { registerHardwareKey, signChallenge } from "../../utils/webauthn";
-import { useAuth } from "../../context/AuthContext";
 
 const parseUTCDate = (dateStr) => {
   if (!dateStr) return new Date();

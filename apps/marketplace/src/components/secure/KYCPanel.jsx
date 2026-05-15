@@ -1,10 +1,10 @@
 import { useState } from "react";
-import { THEME, CSS } from "../../constants/theme";
+import { THEME, CSS, api } from "@nexus/shared";
 import { Badge } from "../common/Badge";
 import { Button } from "../common/Button";
 import { Divider } from "../common/Divider";
 import { SectionLabel } from "../common/SectionLabel";
-import api from "../../utils/api";
+// import api from "../../utils/api"; // Handled by shared package above
 
 export function KYCPanel({ ticket, onClose, onApprove, onReject }) {
   const [activeTab, setActiveTab] = useState("identity");

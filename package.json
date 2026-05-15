@@ -12,5 +12,8 @@
     "dev:scanner": "npm run dev -w @nexus/scanner",
     "build": "npm run build --workspaces",
     "install:all": "npm install"
+  },
+  "dependencies": {
+    "@swc/core": "^1.15.33"
   }
 }

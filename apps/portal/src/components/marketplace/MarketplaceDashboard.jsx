@@ -1,10 +1,10 @@
 import { useState, useEffect } from "react";
-import { THEME, CSS } from "../../constants/theme";
+import { THEME, CSS, api, useAuth } from "@nexus/shared";
 import { EventCard } from "./EventCard";
 import { PurchaseModal } from "./PurchaseModal";
 import { EventDetails } from "./EventDetails";
-import { useAuth } from "../../context/AuthContext";
-import api from "../../utils/api";
+// import { useAuth } from "../../context/AuthContext";
+// import api from "../../utils/api";
 
 const CATEGORIES = ["All", "Concerts", "Tech", "Sports", "Arts"];
 

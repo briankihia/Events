@@ -1,11 +1,10 @@
 import { useState, useEffect } from "react";
-import { THEME, CSS } from "../../constants/theme";
+import { THEME, CSS, api, useAuth } from "@nexus/shared";
 import { Button } from "../common/Button";
 import { Input } from "../common/Input";
 import { SectionLabel } from "../common/SectionLabel";
 import { Divider } from "../common/Divider";
-import api from "../../utils/api";
-import { useAuth } from "../../context/AuthContext";
+// import api from "../../utils/api"; // Handled by shared package above
 import { registerHardwareKey } from "../../utils/webauthn";
 
 export function PurchaseModal({ event, onClose }) {

@@ -1,4 +1,4 @@
-import { THEME } from "../../constants/theme";
+import { THEME } from "@nexus/shared";
 
 export function Divider({ style = {} }) {
   return (

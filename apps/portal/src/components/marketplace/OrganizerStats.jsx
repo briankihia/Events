@@ -1,9 +1,9 @@
 import { useState, useEffect } from "react";
-import { THEME, CSS } from "../../constants/theme";
+import { THEME, CSS, api } from "@nexus/shared";
 import { SectionLabel } from "../common/SectionLabel";
 import { Badge } from "../common/Badge";
 import { Sparkline } from "./Sparkline";
-import api from "../../utils/api";
+// import api from "../../utils/api"; // Handled by shared package above
 
 export function OrganizerStats() {
   const [stats, setStats] = useState(null);

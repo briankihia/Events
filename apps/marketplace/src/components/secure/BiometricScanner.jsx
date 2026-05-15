@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { THEME } from "../../constants/theme";
+import { THEME } from "@nexus/shared";
 
 export function BiometricScanner({ onSuccess }) {
   const [phase, setPhase] = useState("idle"); // idle | scanning | success

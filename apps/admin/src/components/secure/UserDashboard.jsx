@@ -1,5 +1,5 @@
 import { useState, useCallback, useEffect } from "react";
-import { THEME, CSS } from "../../constants/theme";
+import { THEME, CSS } from "@nexus/shared";
 import { Badge } from "../common/Badge";
 import { SectionLabel } from "../common/SectionLabel";
 import { Button } from "../common/Button";

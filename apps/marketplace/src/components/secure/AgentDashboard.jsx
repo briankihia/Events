@@ -1,10 +1,9 @@
 import { useState, useEffect } from "react";
-import { THEME, CSS } from "../../constants/theme";
+import { THEME, CSS, api, useAuth } from "@nexus/shared";
 import { Badge } from "../common/Badge";
 import { SectionLabel } from "../common/SectionLabel";
-import api from "../../utils/api";
+// import api from "../../utils/api"; // Handled by shared package above
 import { KYCPanel } from "./KYCPanel";
-import { useAuth } from "../../context/AuthContext";
 import { MFAChallenge } from "../auth/MFAChallenge";
 
 
