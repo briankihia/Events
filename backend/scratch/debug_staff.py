@@ -10,7 +10,7 @@ async def check():
             print(f"ID: {r.id}, Title: {r.title}")
             
         print("\n--- Staff Users ---")
-        res = await conn.execute(text("SELECT id, email, role FROM users WHERE email LIKE '%nexus.com'"))
+        res = await conn.execute(text("SELECT id, email, role FROM users WHERE email LIKE '%kiama.com'"))
         for r in res:
             print(f"ID: {r.id}, Email: {r.email}, Role: {r.role}")
             

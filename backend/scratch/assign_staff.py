@@ -5,7 +5,7 @@ from sqlalchemy import text
 async def assign():
     async with engine.begin() as conn:
         # Check if usher exists
-        res = await conn.execute(text("SELECT id FROM users WHERE email = 'usher@nexus.com'"))
+        res = await conn.execute(text("SELECT id FROM users WHERE email = 'usher@kiama.com'"))
         usher = res.scalar_one_or_none()
         
         # Check if event exists

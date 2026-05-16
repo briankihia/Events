@@ -31,6 +31,8 @@ class User(Base):
     role = Column(SQLEnum(UserRole, native_enum=False), default=UserRole.BUYER)
     is_active = Column(Boolean, default=True)
     is_verified = Column(Boolean, default=False)  # For organizer verification
+    mfa_secret = Column(String, nullable=True)     # For TOTP MFA
+
     
     # Relationships
     events = relationship("Event", back_populates="organizer")

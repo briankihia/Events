@@ -1,0 +1,175 @@
+@import url('https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;600;700&display=swap');
+
+:root {
+  --neon-green: #00ff88;
+  --neon-red: #ff2244;
+  --neon-gold: #ffd060;
+  --bg-black: #000000;
+  --surface-gray: #0c0c0c;
+}
+
+* {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+}
+
+body {
+  margin: 0;
+  background: #111;
+  color: #fff;
+  font-family: 'JetBrains Mono', monospace;
+  overflow: hidden;
+}
+
+#ns {
+  width: 100%;
+  max-width: 390px;
+  margin: 0 auto;
+  background: var(--bg-black);
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+  position: relative;
+  overflow: hidden;
+}
+
+button {
+  cursor: pointer;
+  border: none;
+  font-family: 'JetBrains Mono', monospace;
+  outline: none;
+  background: none;
+}
+
+input {
+  font-family: 'JetBrains Mono', monospace;
+  outline: none;
+}
+
+/* Animations */
+@keyframes scanBeam {
+  0% { top: 5%; }
+  100% { top: 88%; }
+}
+
+@keyframes pulseGlow {
+  0%, 100% { opacity: 1; }
+  50% { opacity: .25; }
+}
+
+@keyframes popIn {
+  0% { transform: scale(.3); opacity: 0; }
+  70% { transform: scale(1.1); }
+  100% { transform: scale(1); opacity: 1; }
+}
+
+@keyframes rippleOut {
+  0% { transform: scale(.5); opacity: .9; }
+  100% { transform: scale(3); opacity: 0; }
+}
+
+@keyframes slideUp {
+  from { transform: translateY(100%); }
+  to { transform: translateY(0); }
+}
+
+@keyframes fadeIn {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+@keyframes drawCheck {
+  from { stroke-dashoffset: 90; }
+  to { stroke-dashoffset: 0; }
+}
+
+@keyframes flashGreen {
+  0%, 100% { background: var(--bg-black); }
+  35% { background: rgba(0, 255, 136, 0.18); }
+}
+
+@keyframes flashRed {
+  0%, 100% { background: var(--bg-black); }
+  35% { background: rgba(255, 40, 70, 0.22); }
+}
+
+@keyframes shimBar {
+  0% { left: -60%; }
+  100% { left: 120%; }
+}
+
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border-width: 0;
+}
+
+/* Hide html5-qrcode UI noise */
+#qr-reader__dashboard,
+#qr-reader__status_span,
+#qr-reader img {
+  display: none !important;
+}
+
+#qr-reader video {
+  width: 100% !important;
+  height: 100% !important;
+  object-fit: cover !important;
+}
+
+#qr-reader {
+  border: none !important;
+  background: #000 !important;
+}
+
+.login-container {
+  display: flex;
+  flex-direction: column;
+  min-height: 100vh;
+  padding: 32px 24px;
+  background: var(--bg-black);
+}
+
+.login-header {
+  margin-bottom: 40px;
+  text-align: center;
+}
+
+.login-header h1 {
+  font-size: 20px;
+  font-weight: 800;
+  letter-spacing: 4px;
+  color: #fff;
+  margin-bottom: 8px;
+}
+
+.login-header p {
+  font-size: 9px;
+  letter-spacing: 2px;
+  color: rgba(255, 255, 255, 0.4);
+  text-transform: uppercase;
+}
+
+.login-btn {
+  background: var(--neon-green);
+  color: #000;
+  padding: 16px;
+  border-radius: 12px;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 2px;
+  text-transform: uppercase;
+  transition: all 0.2s;
+}
+
+.login-btn:active {
+  transform: scale(0.98);
+  opacity: 0.9;
+}

@@ -16,6 +16,8 @@ class UserResponse(UserBase):
     id: int
     is_active: bool
     is_verified: bool
+    mfa_verified: bool = False
+
 
     class Config:
         from_attributes = True
@@ -139,6 +141,10 @@ class TokenData(BaseModel):
     email: Optional[str] = None
     role: Optional[str] = None
 
+class MFAVerifyRequest(BaseModel):
+    code: str
+
+
 # Gate Schemas
 class GateValidateRequest(BaseModel):
     ticket_id: int
@@ -162,3 +168,35 @@ class CheckInResponse(BaseModel):
     status: str
     message: str
     checked_in_at: datetime
+    buyer_name: Optional[str] = None
+    buyer_email: Optional[str] = None
+
+# Staff Management Schemas
+class StaffAddRequest(BaseModel):
+    email: EmailStr
+
+class StaffResponse(BaseModel):
+    id: int
+    user_id: int
+    event_id: int
+    role: UserRole
+    full_name: Optional[str]
+    email: Optional[str]
+
+    class Config:
+        from_attributes = True
+
+# Handshake / Active Assignments
+class ActiveAssignment(BaseModel):
+    event_id: int
+    event_title: str
+    venue: str
+    date: datetime
+    role: UserRole
+    is_active_now: bool
+
+class HandshakeResponse(BaseModel):
+    user_id: int
+    full_name: str
+    role: UserRole
+    assignments: List[ActiveAssignment]

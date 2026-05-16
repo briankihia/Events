@@ -8,14 +8,20 @@ from jose import JWTError, jwt
 import os
 import anyio
 import bcrypt
+import pyotp
+import qrcode
+import io
+import base64
+
 
 from database import get_db
 from models import User, UserRole
-from schemas import UserCreate, UserResponse, Token, TokenData
+from schemas import UserCreate, UserResponse, Token, TokenData, MFAVerifyRequest
+
 
 router = APIRouter()
 
-SECRET_KEY = os.getenv("SECRET_KEY", "nexus-secure-obsidian-secret-2024")
+SECRET_KEY = os.getenv("SECRET_KEY", "kiama-secure-obsidian-secret-2024")
 ALGORITHM = "HS256"
 ACCESS_TOKEN_EXPIRE_MINUTES = 60 * 24 # 1 day
 
@@ -42,10 +48,14 @@ def create_access_token(data: dict, expires_delta: Optional[timedelta] = None):
     if expires_delta:
         expire = datetime.utcnow() + expires_delta
     else:
-        expire = datetime.utcnow() + timedelta(minutes=15)
+        expire = datetime.utcnow() + timedelta(minutes=ACCESS_TOKEN_EXPIRE_MINUTES)
     to_encode.update({"exp": expire})
+    # Ensure mfa_verified is in the payload, default to False if not provided
+    if "mfa_verified" not in to_encode:
+        to_encode["mfa_verified"] = False
     encoded_jwt = jwt.encode(to_encode, SECRET_KEY, algorithm=ALGORITHM)
     return encoded_jwt
+
 
 async def get_current_user(token: str = Depends(oauth2_scheme), db: AsyncSession = Depends(get_db)):
     credentials_exception = HTTPException(
@@ -66,7 +76,11 @@ async def get_current_user(token: str = Depends(oauth2_scheme), db: AsyncSession
     user = result.scalar_one_or_none()
     if user is None:
         raise credentials_exception
+    
+    # Attach mfa status from payload to the user object temporarily for dependency checks
+    user.mfa_verified = payload.get("mfa_verified", False)
     return user
+
 
 @router.post("/register", response_model=UserResponse)
 async def register(user_in: UserCreate, db: AsyncSession = Depends(get_db)):
@@ -104,3 +118,39 @@ async def login(form_data: OAuth2PasswordRequestForm = Depends(), db: AsyncSessi
 @router.get("/me", response_model=UserResponse)
 async def get_me(current_user: User = Depends(get_current_user)):
     return current_user
+
+@router.post("/mfa/setup")
+async def setup_mfa(current_user: User = Depends(get_current_user), db: AsyncSession = Depends(get_db)):
+    if not current_user.mfa_secret:
+        current_user.mfa_secret = pyotp.random_base32()
+        await db.commit()
+    
+    totp = pyotp.TOTP(current_user.mfa_secret)
+    provisioning_uri = totp.provisioning_uri(name=current_user.email, issuer_name="Kiama-Secure")
+    
+    # Generate QR code as base64
+    img = qrcode.make(provisioning_uri)
+    buffered = io.BytesIO()
+    img.save(buffered, format="PNG")
+    img_str = base64.b64encode(buffered.getvalue()).decode()
+    
+    return {"secret": current_user.mfa_secret, "qr_code": f"data:image/png;base64,{img_str}"}
+
+@router.post("/mfa/verify", response_model=Token)
+async def verify_mfa(request: MFAVerifyRequest, current_user: User = Depends(get_current_user)):
+    if not current_user.mfa_secret:
+        raise HTTPException(status_code=400, detail="MFA not set up")
+    
+    totp = pyotp.TOTP(current_user.mfa_secret)
+    if totp.verify(request.code):
+
+        # Return a new token with mfa_verified = True
+        access_token = create_access_token(data={
+            "sub": current_user.email, 
+            "role": current_user.role.value,
+            "mfa_verified": True
+        })
+        return {"access_token": access_token, "token_type": "bearer"}
+    else:
+        raise HTTPException(status_code=401, detail="Invalid MFA code")
+

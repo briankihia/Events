@@ -3,12 +3,12 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy import select
 from sqlalchemy.orm import selectinload
 from typing import List
-from datetime import datetime
+from datetime import datetime, timedelta
 
 import os
 from database import get_db
 from models import Ticket, User, TicketStatus, UserRole, Event, EventStaff
-from schemas import GateValidateRequest, GateSyncResponse, CheckInResponse, TicketSyncInfo
+from schemas import GateValidateRequest, GateSyncResponse, CheckInResponse, TicketSyncInfo, HandshakeResponse, ActiveAssignment
 from routers.auth import get_current_user
 from utils.crypto import verify_qr_payload
 
@@ -55,7 +55,7 @@ async def validate_ticket(
     result = await db.execute(
         select(Ticket)
         .where(Ticket.id == request.ticket_id)
-        .options(selectinload(Ticket.event))
+        .options(selectinload(Ticket.event), selectinload(Ticket.owner))
     )
     ticket = result.scalar_one_or_none()
     
@@ -114,7 +114,9 @@ async def validate_ticket(
     return {
         "status": "success",
         "message": "Verification successful. Access Granted.",
-        "checked_in_at": ticket.checked_in_at
+        "checked_in_at": ticket.checked_in_at,
+        "buyer_name": ticket.owner.full_name if ticket.owner else "Guest",
+        "buyer_email": ticket.owner.email if ticket.owner else "No Email"
     }
 
 @router.get("/sync/{event_id}", response_model=GateSyncResponse)
@@ -148,4 +150,83 @@ async def sync_manifest(
     return {
         "event_id": event_id,
         "tickets": sync_data
+    }
+
+@router.get("/handshake", response_model=HandshakeResponse)
+async def handshake(
+    db: AsyncSession = Depends(get_db),
+    current_user: User = Depends(get_current_user)
+):
+    """
+    Identity verification and assignment retrieval for the Scanner App.
+    Returns events that the user is assigned to and are currently active.
+    """
+    # 1. Platform Admins (Agents) get everything active (Simplified: all events today)
+    if current_user.role == UserRole.AGENT:
+        now = datetime.utcnow()
+        today_start = now.replace(hour=0, minute=0, second=0, microsecond=0)
+        today_end = today_start + timedelta(days=1)
+        
+        result = await db.execute(
+            select(Event).where(Event.date >= today_start, Event.date < today_end)
+        )
+        events = result.scalars().all()
+        
+        assignments = [
+            ActiveAssignment(
+                event_id=e.id,
+                event_title=e.title,
+                venue=e.venue,
+                date=e.date,
+                role=current_user.role,
+                is_active_now=True
+            ) for e in events
+        ]
+    else:
+        # 2. Ushers / Organizers get specifically assigned events
+        # Check EventStaff assignments
+        staff_res = await db.execute(
+            select(EventStaff, Event)
+            .join(Event, EventStaff.event_id == Event.id)
+            .where(EventStaff.user_id == current_user.id)
+        )
+        
+        assignments = []
+        now = datetime.utcnow()
+        
+        # Also check if they are the Organizer
+        if current_user.role == UserRole.ORGANIZER:
+            org_res = await db.execute(
+                select(Event).where(Event.organizer_id == current_user.id)
+            )
+            for e in org_res.scalars().all():
+                is_active = (e.date - timedelta(hours=4)) <= now <= (e.date + timedelta(hours=12))
+                assignments.append(ActiveAssignment(
+                    event_id=e.id,
+                    event_title=e.title,
+                    venue=e.venue,
+                    date=e.date,
+                    role=UserRole.ORGANIZER,
+                    is_active_now=is_active
+                ))
+
+        for row in staff_res.all():
+            staff, event = row
+            # Handshake Window: 4 hours before event to 12 hours after start (roughly)
+            is_active = (event.date - timedelta(hours=4)) <= now <= (event.date + timedelta(hours=12))
+            
+            assignments.append(ActiveAssignment(
+                event_id=event.id,
+                event_title=event.title,
+                venue=event.venue,
+                date=event.date,
+                role=staff.role,
+                is_active_now=is_active
+            ))
+
+    return {
+        "user_id": current_user.id,
+        "full_name": current_user.full_name or current_user.email,
+        "role": current_user.role,
+        "assignments": assignments
     }

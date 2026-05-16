@@ -16,7 +16,7 @@ logger = logging.getLogger(__name__)
 load_dotenv()
 logger.info("Environment variables loaded.")
 
-app = FastAPI(title="Nexus-Secure API", version="1.0.0")
+app = FastAPI(title="Kiama-Secure API", version="1.0.0")
 
 # CORS configuration
 # In production, set this to your frontend URLs (e.g., https://ticketing-q5nf.vercel.app)
@@ -47,7 +47,7 @@ async def startup():
 
 @app.get("/")
 async def root():
-    return {"message": "Welcome to Nexus-Secure Backend API", "status": "online"}
+    return {"message": "Welcome to Kiama-Secure Backend API", "status": "online"}
 
 # Include Routers
 app.include_router(auth.router, prefix="/api/auth", tags=["Authentication"])
@@ -58,4 +58,6 @@ app.include_router(agent.router, prefix="/api/agent", tags=["Agent"])
 app.include_router(gate.router, tags=["Gate / Scanner"])
 
 if __name__ == "__main__":
-    uvicorn.run("main:app", host="0.0.0.0", port=8000, reload=True)
+    port = int(os.getenv("PORT", 8000))
+    host = os.getenv("HOST", "0.0.0.0")
+    uvicorn.run("main:app", host=host, port=port, reload=True)

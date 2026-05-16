@@ -1,0 +1,19 @@
+{
+  "name": "kiama-ticketing-monorepo",
+  "private": true,
+  "workspaces": [
+    "apps/*",
+    "packages/*"
+  ],
+  "scripts": {
+    "dev:marketplace": "npm run dev -w @kiama/marketplace",
+    "dev:portal": "npm run dev -w @kiama/portal",
+    "dev:admin": "npm run dev -w @kiama/admin",
+    "dev:scanner": "npm run dev -w @kiama/scanner",
+    "build": "npm run build --workspaces",
+    "install:all": "npm install"
+  },
+  "dependencies": {
+    "@swc/core": "^1.15.33"
+  }
+}
