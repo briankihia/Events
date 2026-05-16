@@ -49,7 +49,7 @@ const Login = ({ onLoginSuccess }) => {
             letterSpacing: '4px', 
             textTransform: 'uppercase',
             marginBottom: '8px'
-          }}>Nexus Protocol</div>
+          }}>Kiama Protocol</div>
           <h1 style={{ fontSize: '24px', fontWeight: '800' }}>Gate Scanner</h1>
         </div>
 

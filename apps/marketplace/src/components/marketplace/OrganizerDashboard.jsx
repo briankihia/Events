@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { THEME, CSS } from "@nexus/shared";
+import { THEME, CSS } from "@kiama/shared";
 import { Button } from "../common/Button";
 import { SectionLabel } from "../common/SectionLabel";
 import { OrganizerStats } from "./OrganizerStats";
@@ -44,7 +44,7 @@ export function OrganizerDashboard() {
           <div style={{ marginBottom: 24 }}>
             <SectionLabel>New Event Deployment</SectionLabel>
             <div style={{ fontSize: 13, color: THEME.textSecondary, marginTop: 8 }}>
-              Deploying an event requires mandatory Nexus Secure protocol binding.
+              Deploying an event requires mandatory KIAMA Secure protocol binding.
             </div>
           </div>
           <EventCreationStepper onComplete={() => setView("overview")} />
@@ -54,7 +54,7 @@ export function OrganizerDashboard() {
       {view === "staff" && (
         <div style={{ maxWidth: 900, margin: "0 auto", width: "100%" }}>
           <div style={{ marginBottom: 24 }}>
-            <SectionLabel>Nexus Field Agents & Staff</SectionLabel>
+            <SectionLabel>KIAMA Field Agents & Staff</SectionLabel>
           </div>
           <StaffManagement />
         </div>

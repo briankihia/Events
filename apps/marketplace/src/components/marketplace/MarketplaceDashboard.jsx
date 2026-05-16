@@ -1,5 +1,5 @@
 import { useState, useEffect } from "react";
-import { THEME, CSS, useAuth, api } from "@nexus/shared";
+import { THEME, CSS, useAuth, api } from "@kiama/shared";
 import { EventCard } from "./EventCard";
 import { PurchaseModal } from "./PurchaseModal";
 import { EventDetails } from "./EventDetails";
@@ -91,7 +91,7 @@ export function MarketplaceDashboard({ onOpenAuth }) {
               Secure the <span style={{ color: THEME.emerald }}>Future</span> of Live Events.
             </div>
             <div style={{ fontSize: "clamp(14px, 2vw, 16px)", color: THEME.textSecondary, maxWidth: 500, lineHeight: 1.6 }}>
-              Nexus Secure Protocol ensures every ticket is bound to your device. 
+              KIAMA Secure Protocol ensures every ticket is bound to your device. 
               Zero fraud. Zero scalping. Just pure experience.
             </div>
           </div>

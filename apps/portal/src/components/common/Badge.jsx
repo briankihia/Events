@@ -1,4 +1,4 @@
-import { THEME, CSS } from "@nexus/shared";
+import { THEME, CSS } from "@kiama/shared";
 
 export function Badge({ children, variant = "neutral", size = "sm", style = {} }) {
   const variants = {

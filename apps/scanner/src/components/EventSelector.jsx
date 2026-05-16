@@ -4,7 +4,7 @@ const EventSelector = ({ assignments, onSelect, onLogout }) => {
   return (
     <div className="login-container" style={{ padding: '20px', display: 'flex', flexDirection: 'column', gap: '20px' }}>
       <div className="login-header">
-        <h1>NEXUS ASSIGNMENTS</h1>
+        <h1>KIAMA ASSIGNMENTS</h1>
         <p>SELECT AN ACTIVE EVENT TO BEGIN SCANNING</p>
       </div>
 

@@ -85,7 +85,7 @@ export function EventDetails({ event, onBack, onBuy }) {
               background: !event.media_url ? undefined : "linear-gradient(to bottom, transparent 0%, rgba(10,10,10,0.6) 100%)"
             }} />
             <div style={{ position: "absolute", bottom: "clamp(16px, 4vw, 24px)", left: "clamp(16px, 4vw, 24px)", right: "clamp(16px, 4vw, 24px)" }}>
-              <Badge variant="success" style={{ marginBottom: 12 }}>✓ Verified Nexus Event</Badge>
+              <Badge variant="success" style={{ marginBottom: 12 }}>✓ Verified KIAMA Event</Badge>
               <div style={{ fontSize: "clamp(20px, 5vw, 32px)", fontWeight: 800, color: "#fff", ...CSS.display, lineHeight: 1.2 }}>{event.name}</div>
             </div>
           </div>
@@ -94,7 +94,7 @@ export function EventDetails({ event, onBack, onBuy }) {
           <div>
             <SectionLabel>About the Event</SectionLabel>
             <div style={{ fontSize: "clamp(14px, 2vw, 16px)", color: THEME.textSecondary, lineHeight: 1.8, whiteSpace: "pre-line" }}>
-              {event.description || "Join us for an exclusive event secured by the Nexus Protocol. Experience true ownership with hardware-bound tickets and biometric-verified entry."}
+              {event.description || "Join us for an exclusive event secured by the KIAMA Protocol. Experience true ownership with hardware-bound tickets and biometric-verified entry."}
             </div>
           </div>
 

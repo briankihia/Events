@@ -9,8 +9,8 @@ export const useSubdomain = () => {
     const host = window.location.hostname;
     const parts = host.split('.');
     
-    // Check if it's a subdomain (e.g., portal.nexus-secure.com)
-    // Assuming the main domain is nexus-secure.com
+    // Check if it's a subdomain (e.g., portal.KIAMA-secure.com)
+    // Assuming the main domain is KIAMA-secure.com
     if (parts.length >= 3) {
       return parts[0].toLowerCase();
     }
@@ -36,10 +36,10 @@ export const useSubdomain = () => {
     isScanner,
     // Helper to get app name
     appName: {
-      www: 'Nexus Marketplace',
-      portal: 'Nexus Portal',
-      admin: 'Nexus Ops',
-      scan: 'Nexus Scan'
-    }[subdomain] || 'Nexus'
+      www: 'KIAMA Marketplace',
+      portal: 'KIAMA Portal',
+      admin: 'KIAMA Ops',
+      scan: 'KIAMA Scan'
+    }[subdomain] || 'KIAMA'
   };
 };

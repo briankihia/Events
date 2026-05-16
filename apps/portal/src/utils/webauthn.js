@@ -31,7 +31,7 @@ export async function registerHardwareKey(user) {
     publicKey: {
       challenge: challenge,
       rp: {
-        name: "Nexus Ticketing Protocol",
+        name: "KIAMA Ticketing Protocol",
         id: window.location.hostname
       },
       user: {

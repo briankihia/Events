@@ -1,5 +1,5 @@
 import { useState, useEffect } from "react";
-import { THEME, CSS, api, useAuth } from "@nexus/shared";
+import { THEME, CSS, api, useAuth } from "@kiama/shared";
 import { Badge } from "../common/Badge";
 import { SectionLabel } from "../common/SectionLabel";
 // import api from "../../utils/api"; // Handled by shared package above

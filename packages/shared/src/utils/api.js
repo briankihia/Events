@@ -13,7 +13,7 @@ const api = axios.create({
 // Interceptor to add the token to requests
 api.interceptors.request.use(
   (config) => {
-    const token = localStorage.getItem('nexus_token');
+    const token = localStorage.getItem('kiama_token');
     if (token) {
       config.headers.Authorization = `Bearer ${token}`;
     }
@@ -30,7 +30,7 @@ api.interceptors.response.use(
   (error) => {
     if (error.response && error.response.status === 401) {
       // Clear token and potentially redirect to login
-      localStorage.removeItem('nexus_token');
+      localStorage.removeItem('kiama_token');
       // window.location.href = '/login'; // Or handle via state
     }
     return Promise.reject(error);

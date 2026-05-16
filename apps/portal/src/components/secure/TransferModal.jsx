@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { THEME, CSS } from "@nexus/shared";
+import { THEME, CSS } from "@kiama/shared";
 import { Button } from "../common/Button";
 import { Input } from "../common/Input";
 import { SectionLabel } from "../common/SectionLabel";
@@ -110,7 +110,7 @@ export function TransferModal({ ticket, onClose, onTransfer }) {
               autoFocus
             />
             <p style={{ fontSize: 10, color: THEME.textMuted, marginTop: 6 }}>
-              The recipient must have a Nexus account to access the ticket.
+              The recipient must have a KIAMA account to access the ticket.
             </p>
           </div>
 

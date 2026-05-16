@@ -14,7 +14,7 @@ const TopBar = ({ syncCount, onShowStats, onSync, onLogout, title }) => {
     }}>
       <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-          <span style={{ fontSize: '15px', fontWeight: '700', color: '#00ff88', letterSpacing: '3px' }}>NEXUS</span>
+          <span style={{ fontSize: '15px', fontWeight: '700', color: '#00ff88', letterSpacing: '3px' }}>KIAMA</span>
           <span style={{ fontSize: '8px', color: 'rgba(0,255,136,.38)', letterSpacing: '2px', marginTop: '2px' }}>SCANNER</span>
         </div>
         {title && (

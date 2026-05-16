@@ -1,5 +1,5 @@
 import { useState, useRef } from "react";
-import { THEME, CSS, api } from "@nexus/shared";
+import { THEME, CSS, api } from "@kiama/shared";
 import { Button } from "../common/Button";
 import { Input } from "../common/Input";
 import { SectionLabel } from "../common/SectionLabel";
@@ -348,7 +348,7 @@ export function EventCreationStepper({ onComplete }) {
             }}>
               <span style={{ fontSize: 14, flexShrink: 0 }}>⚡</span>
               <div style={{ fontSize: 12, color: THEME.gold, lineHeight: 1.6 }}>
-                <strong>Tier pricing is final.</strong> Refund policies are enforced by Nexus-Secure escrow.
+                <strong>Tier pricing is final.</strong> Refund policies are enforced by KIAMA-Secure escrow.
               </div>
             </div>
           </div>

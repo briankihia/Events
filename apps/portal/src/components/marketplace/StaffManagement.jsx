@@ -1,5 +1,5 @@
 import { useState, useEffect } from "react";
-import { THEME, CSS, api } from "@nexus/shared";
+import { THEME, CSS, api } from "@kiama/shared";
 import { Button } from "../common/Button";
 import { Input } from "../common/Input";
 import { SectionLabel } from "../common/SectionLabel";
@@ -177,7 +177,7 @@ export function StaffManagement() {
       <div style={{ ...CSS.glassPanel, padding: 16, borderLeft: `3px solid ${THEME.gold}` }}>
         <div style={{ fontSize: 13, fontWeight: 600, color: THEME.gold, marginBottom: 4 }}>Security Protocol Info</div>
         <div style={{ fontSize: 12, color: THEME.textSecondary, lineHeight: 1.5 }}>
-          Ushers must log in to the **Nexus Scanner App** using their registered email. 
+          Ushers must log in to the **KIAMA Scanner App** using their registered email. 
           Assignments are only active 4 hours before the event starts and expire automatically 12 hours after.
         </div>
       </div>

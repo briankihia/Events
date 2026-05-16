@@ -1,5 +1,5 @@
 import { useState, useEffect } from "react";
-import { THEME, CSS, api } from "@nexus/shared";
+import { THEME, CSS, api } from "@kiama/shared";
 import { SectionLabel } from "../common/SectionLabel";
 import { Badge } from "../common/Badge";
 import { Sparkline } from "./Sparkline";

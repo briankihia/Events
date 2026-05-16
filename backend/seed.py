@@ -44,7 +44,7 @@ async def seed_data():
         organizer = await get_or_create_user("organizer@example.com", "Alice Organizer", UserRole.ORGANIZER, True)
         buyer = await get_or_create_user("buyer@example.com", "Brian Buyer", UserRole.BUYER)
         agent = await get_or_create_user("agent@example.com", "Charlie Agent", UserRole.AGENT)
-        usher = await get_or_create_user("usher@nexus.com", "Ursula Usher", UserRole.USHER)
+        usher = await get_or_create_user("usher@kiama.com", "Ursula Usher", UserRole.USHER)
         
         # 2. Create Events
         async def get_or_create_event(title, organizer_id, **kwargs):

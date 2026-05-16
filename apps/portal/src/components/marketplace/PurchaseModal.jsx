@@ -1,5 +1,5 @@
 import { useState, useEffect } from "react";
-import { THEME, CSS, api, useAuth } from "@nexus/shared";
+import { THEME, CSS, api, useAuth } from "@kiama/shared";
 import { Button } from "../common/Button";
 import { Input } from "../common/Input";
 import { SectionLabel } from "../common/SectionLabel";

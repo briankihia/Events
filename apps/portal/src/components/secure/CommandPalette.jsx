@@ -1,5 +1,5 @@
 import { useState, useEffect, useRef } from "react";
-import { THEME, CSS } from "@nexus/shared";
+import { THEME, CSS } from "@kiama/shared";
 import { Divider } from "../common/Divider";
 import { QUEUE_USERS } from "../../data/mockData";
 

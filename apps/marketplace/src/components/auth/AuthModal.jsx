@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { THEME, CSS, useAuth } from "@nexus/shared";
+import { THEME, CSS, useAuth } from "@kiama/shared";
 import { motion, AnimatePresence } from "framer-motion";
 import { LogIn, UserPlus, X, Mail, Lock, User as UserIcon, ShieldCheck } from "lucide-react";
 
@@ -253,7 +253,7 @@ export function AuthModal({ isOpen, onClose }) {
                   cursor: "pointer"
                 }}
               >
-                {isLogin ? "New to Nexus? " : "Already have an account? "}
+                {isLogin ? "New to KIAMA? " : "Already have an account? "}
                 <span style={{ color: THEME.emerald, fontWeight: 600 }}>
                   {isLogin ? "Register now" : "Login here"}
                 </span>

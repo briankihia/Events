@@ -1,5 +1,5 @@
 import { useState, useEffect } from "react";
-import { THEME, CSS, Divider, AuthProvider, useAuth } from "@nexus/shared";
+import { THEME, CSS, Divider, AuthProvider, useAuth } from "@kiama/shared";
 import { MarketplaceDashboard } from "./components/marketplace/MarketplaceDashboard";
 import { UserDashboard } from "./components/secure/UserDashboard";
 import { CommandPalette } from "./components/secure/CommandPalette";
@@ -45,7 +45,7 @@ function AppContent() {
 
   if (loading) return (
     <div style={{ height: "100vh", background: "#0A0A0A", display: "flex", alignItems: "center", justifyContent: "center" }}>
-      <div style={{ color: THEME.emerald, fontSize: 24, fontWeight: 900 }}>NEXUS...</div>
+      <div style={{ color: THEME.emerald, fontSize: 24, fontWeight: 900 }}>KIAMA...</div>
     </div>
   );
 
@@ -103,7 +103,7 @@ function AppContent() {
               fontSize: 18, fontWeight: 900, color: "#fff"
             }}>N</div>
             <span className="nav-logo-text" style={{ fontSize: 18, fontWeight: 800, letterSpacing: "-0.03em" }}>
-              NEXUS<span style={{ color: THEME.emerald }}>MARKETPLACE</span>
+              KIAMA<span style={{ color: THEME.emerald }}>MARKETPLACE</span>
             </span>
 
 
@@ -235,7 +235,7 @@ function AppContent() {
       }}>
         <div className="footer-container" style={{ maxWidth: 1200, margin: "0 auto", display: "flex", justifyContent: "space-between", alignItems: "center" }}>
           <div style={{ fontSize: 12, color: THEME.textMuted }}>
-            © 2025 Nexus Ticketing Protocol.
+            © 2025 KIAMA Ticketing Protocol.
           </div>
           <div style={{ display: "flex", gap: 20 }}>
             {["Privacy", "Terms", "Support"].map(l => (

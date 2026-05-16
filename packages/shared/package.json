@@ -1,5 +1,5 @@
 {
-  "name": "@nexus/shared",
+  "name": "@kiama/shared",
   "version": "1.0.0",
   "private": true,
   "main": "src/index.js",

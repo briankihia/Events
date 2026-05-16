@@ -9,9 +9,9 @@ export default defineConfig({
       registerType: 'autoUpdate',
       includeAssets: ['favicon.ico', 'apple-touch-icon.png', 'mask-icon.svg'],
       manifest: {
-        name: 'Nexus Scanner',
-        short_name: 'NX Scanner',
-        description: 'High-security ticket validation for Nexus Protocol',
+        name: 'Kiama Scanner',
+        short_name: 'KI Scanner',
+        description: 'High-security ticket validation for Kiama Protocol',
         theme_color: '#0A0A0A',
         background_color: '#0A0A0A',
         icons: [

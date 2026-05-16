@@ -9,14 +9,14 @@ export const AuthProvider = ({ children }) => {
 
   useEffect(() => {
     const initAuth = async () => {
-      const token = localStorage.getItem('nexus_token');
+      const token = localStorage.getItem('kiama_token');
       if (token) {
         try {
           const response = await api.get('/auth/me');
           setUser(response.data);
         } catch (error) {
           if (error.response && error.response.status === 401) {
-            localStorage.removeItem('nexus_token');
+            localStorage.removeItem('kiama_token');
             setUser(null);
           }
           // On network errors, we keep the user state as is (or null if not yet set)
@@ -39,7 +39,7 @@ export const AuthProvider = ({ children }) => {
     });
     
     const { access_token } = response.data;
-    localStorage.setItem('nexus_token', access_token);
+    localStorage.setItem('kiama_token', access_token);
     
     const userResponse = await api.get('/auth/me');
     setUser(userResponse.data);
@@ -57,7 +57,7 @@ export const AuthProvider = ({ children }) => {
   };
 
   const logout = () => {
-    localStorage.removeItem('nexus_token');
+    localStorage.removeItem('kiama_token');
     setUser(null);
   };
 
@@ -65,7 +65,7 @@ export const AuthProvider = ({ children }) => {
     const response = await api.post('/auth/mfa/verify', { code });
     const { access_token } = response.data;
 
-    localStorage.setItem('nexus_token', access_token);
+    localStorage.setItem('kiama_token', access_token);
     
     // Refresh user info with the new token
     const userResponse = await api.get('/auth/me');

@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { THEME, CSS } from "@nexus/shared";
+import { THEME, CSS } from "@kiama/shared";
 import { Shield, ArrowRight, RefreshCw } from "lucide-react";
 
 export const MFAChallenge = ({ onVerify, onCancel }) => {

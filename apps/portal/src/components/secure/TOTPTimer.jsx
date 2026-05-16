@@ -1,5 +1,5 @@
 import { useState, useEffect } from "react";
-import { THEME, CSS } from "@nexus/shared";
+import { THEME, CSS } from "@kiama/shared";
 
 export function TOTPTimer({ seconds = 30 }) {
   const [remaining, setRemaining] = useState(seconds);

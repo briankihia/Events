@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { THEME, CSS } from "@nexus/shared";
+import { THEME, CSS } from "@kiama/shared";
 
 export function Button({ children, variant = "ghost", onClick, disabled, full, style = {} }) {
   const [h, setH] = useState(false);

@@ -21,7 +21,7 @@ from schemas import UserCreate, UserResponse, Token, TokenData, MFAVerifyRequest
 
 router = APIRouter()
 
-SECRET_KEY = os.getenv("SECRET_KEY", "nexus-secure-obsidian-secret-2024")
+SECRET_KEY = os.getenv("SECRET_KEY", "kiama-secure-obsidian-secret-2024")
 ALGORITHM = "HS256"
 ACCESS_TOKEN_EXPIRE_MINUTES = 60 * 24 # 1 day
 
@@ -126,7 +126,7 @@ async def setup_mfa(current_user: User = Depends(get_current_user), db: AsyncSes
         await db.commit()
     
     totp = pyotp.TOTP(current_user.mfa_secret)
-    provisioning_uri = totp.provisioning_uri(name=current_user.email, issuer_name="Nexus-Secure")
+    provisioning_uri = totp.provisioning_uri(name=current_user.email, issuer_name="Kiama-Secure")
     
     # Generate QR code as base64
     img = qrcode.make(provisioning_uri)

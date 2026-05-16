@@ -1,5 +1,5 @@
 import { useState, useEffect } from "react";
-import { THEME, CSS, Divider, Button, AuthProvider, useAuth } from "@nexus/shared";
+import { THEME, CSS, Divider, Button, AuthProvider, useAuth } from "@kiama/shared";
 import { AgentDashboard } from "./components/secure/AgentDashboard";
 import { CommandPalette } from "./components/secure/CommandPalette";
 import { AuthModal } from "./components/auth/AuthModal";
@@ -43,7 +43,7 @@ function AppContent() {
 
   if (loading) return (
     <div style={{ height: "100vh", background: "#0A0A0A", display: "flex", alignItems: "center", justifyContent: "center" }}>
-      <div style={{ color: THEME.emerald, fontSize: 24, fontWeight: 900 }}>NEXUS...</div>
+      <div style={{ color: THEME.emerald, fontSize: 24, fontWeight: 900 }}>KIAMA...</div>
     </div>
   );
 
@@ -101,7 +101,7 @@ function AppContent() {
               fontSize: 18, fontWeight: 900, color: "#fff"
             }}>N</div>
             <span className="nav-logo-text" style={{ fontSize: 18, fontWeight: 800, letterSpacing: "-0.03em" }}>
-              NEXUS<span style={{ color: THEME.emerald }}>ADMIN</span>
+              KIAMA<span style={{ color: THEME.emerald }}>ADMIN</span>
             </span>
 
 
@@ -220,7 +220,7 @@ function AppContent() {
           <div style={{ textAlign: "center", padding: 100 }}>
             <div style={{ fontSize: 40, marginBottom: 20 }}>🚫</div>
             <h2 style={{ marginBottom: 10 }}>Unauthorized Access</h2>
-            <p style={{ color: THEME.textSecondary, marginBottom: 24 }}>This terminal is restricted to Nexus Field Agents only.</p>
+            <p style={{ color: THEME.textSecondary, marginBottom: 24 }}>This terminal is restricted to KIAMA Field Agents only.</p>
             <Button variant="ghost" onClick={logout}>Sign Out</Button>
           </div>
         )}
@@ -247,7 +247,7 @@ function AppContent() {
       }}>
         <div className="footer-container" style={{ maxWidth: 1200, margin: "0 auto", display: "flex", justifyContent: "space-between", alignItems: "center" }}>
           <div style={{ fontSize: 12, color: THEME.textMuted }}>
-            © 2025 Nexus Ticketing Protocol.
+            © 2025 KIAMA Ticketing Protocol.
           </div>
           <div style={{ display: "flex", gap: 20 }}>
             {["Privacy", "Terms", "Support"].map(l => (
