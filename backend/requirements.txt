@@ -15,3 +15,5 @@ cryptography
 gunicorn
 uvloop
 aiosqlite
+qrcode
+pillow
