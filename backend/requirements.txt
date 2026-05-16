@@ -12,3 +12,5 @@ pydantic[email]
 pydantic-settings
 python-multipart
 cryptography
+gunicorn
+uvloop
