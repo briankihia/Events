@@ -14,3 +14,4 @@ python-multipart
 cryptography
 gunicorn
 uvloop
+aiosqlite
