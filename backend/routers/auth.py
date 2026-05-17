@@ -112,7 +112,8 @@ async def login(form_data: OAuth2PasswordRequestForm = Depends(), db: AsyncSessi
     if not is_valid:
         raise HTTPException(status_code=401, detail="Incorrect email or password")
     
-    access_token = create_access_token(data={"sub": user.email, "role": user.role.value})
+    role_value = user.role.value if hasattr(user.role, 'value') else str(user.role)
+    access_token = create_access_token(data={"sub": user.email, "role": role_value})
     return {"access_token": access_token, "token_type": "bearer"}
 
 @router.get("/me", response_model=UserResponse)
@@ -131,7 +132,7 @@ async def setup_mfa(current_user: User = Depends(get_current_user), db: AsyncSes
     # Generate QR code as base64
     img = qrcode.make(provisioning_uri)
     buffered = io.BytesIO()
-    img.save(buffered, format="PNG")
+    img.save(buffered)
     img_str = base64.b64encode(buffered.getvalue()).decode()
     
     return {"secret": current_user.mfa_secret, "qr_code": f"data:image/png;base64,{img_str}"}
@@ -145,9 +146,10 @@ async def verify_mfa(request: MFAVerifyRequest, current_user: User = Depends(get
     if totp.verify(request.code):
 
         # Return a new token with mfa_verified = True
+        role_value = current_user.role.value if hasattr(current_user.role, 'value') else str(current_user.role)
         access_token = create_access_token(data={
             "sub": current_user.email, 
-            "role": current_user.role.value,
+            "role": role_value,
             "mfa_verified": True
         })
         return {"access_token": access_token, "token_type": "bearer"}
