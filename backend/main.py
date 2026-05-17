@@ -20,10 +20,12 @@ app = FastAPI(title="Kiama-Secure API", version="1.0.0")
 
 # CORS configuration
 # In production, set this to your frontend URLs (e.g., https://ticketing-q5nf.vercel.app)
-CORS_ORIGINS = os.getenv(
-    "CORS_ORIGINS", 
-    "http://localhost:5173,http://localhost:5174,https://ticketing-q5nf.vercel.app,https://ticketing-frontend.vercel.app"
-).split(",")
+CORS_ORIGINS = [
+    origin.strip() for origin in os.getenv(
+        "CORS_ORIGINS", 
+        "http://localhost:5173,http://localhost:5174,https://ticketing-q5nf.vercel.app,https://ticketing-frontend.vercel.app"
+    ).split(",")
+]
 
 app.add_middleware(
     CORSMiddleware,
