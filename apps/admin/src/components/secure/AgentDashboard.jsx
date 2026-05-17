@@ -40,10 +40,16 @@ export function AgentDashboard() {
     "bio-fail": { label: "Bio Failure", variant: "info" },
   };
 
-  const handleResolve = (ticketId) => {
-    setResolved(r => [...r, ticketId]);
-    setQueue(q => q.filter(t => t.id !== ticketId));
-    setSelectedUser(null);
+  const handleResolve = async (requestId, approve) => {
+    try {
+      await api.post(`/agent/verify/${requestId}?approve=${approve}&notes=${approve ? 'Approved_by_agent' : 'Rejected_by_agent'}`);
+      setResolved(r => [...r, requestId]);
+      setQueue(q => q.filter(t => t.id !== requestId));
+      setSelectedUser(null);
+    } catch (err) {
+      console.error("Failed to resolve request:", err);
+      setError("Failed to resolve request.");
+    }
   };
 
   if (user && !user.mfa_verified) {
@@ -72,8 +78,8 @@ export function AgentDashboard() {
           <KYCPanel
             ticket={selectedUser}
             onClose={() => setSelectedUser(null)}
-            onApprove={() => handleResolve(selectedUser.id)}
-            onReject={() => handleResolve(selectedUser.id)}
+            onApprove={() => handleResolve(selectedUser.id, true)}
+            onReject={() => handleResolve(selectedUser.id, false)}
           />
         </>
       )}
