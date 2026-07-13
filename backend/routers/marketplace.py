@@ -63,6 +63,24 @@ async def purchase_ticket(
     tier.sold_count += 1
     
     db.add(new_ticket)
+    await db.flush()  # Populate new_ticket.id
+    
+    # Calculate and store initial row signature
+    new_ticket.row_signature = new_ticket.calculate_signature()
+    
+    # Log the purchase action
+    from utils.audit import log_ticket_action
+    await log_ticket_action(
+        db=db,
+        ticket_id=new_ticket.id,
+        action="purchase",
+        old_owner_id=None,
+        new_owner_id=current_user.id,
+        transfer_count=0,
+        actor_id=current_user.id,
+        details=f"Purchased ticket tier: {tier.name}"
+    )
+    
     await db.commit()
     
     # Reload with relationships

@@ -62,6 +62,17 @@ async def validate_ticket(
     if not ticket:
         raise HTTPException(status_code=404, detail="Ticket not found")
         
+    # Verify row-level integrity to prevent database tampered tickets from checking in
+    if not ticket.verify_integrity():
+        import logging
+        logging.getLogger("kiama.security").critical(
+            f"SECURITY ALERT: Ticket integrity compromise detected at validation! Ticket ID: {ticket.id}, Owner ID: {ticket.owner_id}, Transfer Count: {ticket.transfer_count}"
+        )
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Ticket integrity violation: The ticket data has been altered unauthorizedly."
+        )
+        
     # 2. RBAC Check: Is this usher/staff authorized for this event?
     await check_gate_access(ticket.event_id, current_user, db)
     
@@ -108,6 +119,19 @@ async def validate_ticket(
     ticket.checked_in_by_id = current_user.id
     ticket.gate_id = request.gate_id
     
+    # Log the check-in to the audit log
+    from utils.audit import log_ticket_action
+    await log_ticket_action(
+        db=db,
+        ticket_id=ticket.id,
+        action="check_in",
+        old_owner_id=ticket.owner_id,
+        new_owner_id=ticket.owner_id,
+        transfer_count=ticket.transfer_count,
+        actor_id=current_user.id,
+        details=f"Ticket validated and checked in at gate: {request.gate_id}"
+    )
+    
     await db.commit()
     await db.refresh(ticket)
     
@@ -138,13 +162,24 @@ async def sync_manifest(
     )
     tickets = result.scalars().all()
     
+    # Filter out compromised tickets
+    valid_tickets = []
+    for t in tickets:
+        if t.verify_integrity():
+            valid_tickets.append(t)
+        else:
+            import logging
+            logging.getLogger("kiama.security").critical(
+                f"SECURITY WARNING: Manifest sync excluded compromised ticket! Ticket ID: {t.id}, Owner ID: {t.owner_id}, Transfer Count: {t.transfer_count}"
+            )
+            
     sync_data = [
         TicketSyncInfo(
             ticket_id=t.id,
             public_key=MASTER_PUBLIC_KEY, # Send master key so scanner can verify backend seals
             totp_secret=t.totp_secret,
             status=t.status
-        ) for t in tickets
+        ) for t in valid_tickets
     ]
     
     return {

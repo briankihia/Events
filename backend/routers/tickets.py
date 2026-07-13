@@ -42,6 +42,9 @@ async def bind_ticket(
     
     if not ticket:
         raise HTTPException(status_code=404, detail="Ticket not found")
+        
+    if not ticket.verify_integrity():
+        raise HTTPException(status_code=400, detail="Ticket integrity violation: The ticket data has been altered unauthorizedly.")
     
     if ticket.status != TicketStatus.UNASSIGNED:
         raise HTTPException(status_code=400, detail="Ticket already bound or used")
@@ -51,8 +54,21 @@ async def bind_ticket(
     ticket.biometric_hash = bind_data.biometric_hash
     ticket.status = TicketStatus.BOUND
     
-    # Generate a unique TOTP secret for this ticket
+    # Generate a unique TOTP secret for this ticket (automatically encrypted by TypeDecorator)
     ticket.totp_secret = pyotp.random_base32()
+    
+    # Log audit entry
+    from utils.audit import log_ticket_action
+    await log_ticket_action(
+        db=db,
+        ticket_id=ticket.id,
+        action="bind",
+        old_owner_id=current_user.id,
+        new_owner_id=current_user.id,
+        transfer_count=ticket.transfer_count,
+        actor_id=current_user.id,
+        details=f"Bound ticket to device credential: {bind_data.credential_id}"
+    )
     
     await db.commit()
     
@@ -77,6 +93,9 @@ async def get_qr_challenge(
     ticket = result.scalar_one_or_none()
     if not ticket:
         raise HTTPException(status_code=404, detail="Ticket not found")
+        
+    if not ticket.verify_integrity():
+        raise HTTPException(status_code=400, detail="Ticket integrity violation: The ticket data has been altered unauthorizedly.")
     
     # Generate a random challenge
     challenge = secrets.token_urlsafe(32)
@@ -95,6 +114,9 @@ async def generate_qr(
     
     if not ticket:
         raise HTTPException(status_code=404, detail="Ticket not found")
+        
+    if not ticket.verify_integrity():
+        raise HTTPException(status_code=400, detail="Ticket integrity violation: The ticket data has been altered unauthorizedly.")
     
     if ticket.status != TicketStatus.BOUND:
         raise HTTPException(status_code=400, detail="Ticket must be bound to generate QR")
@@ -168,6 +190,9 @@ async def transfer_ticket(
     
     if not ticket:
         raise HTTPException(status_code=404, detail="Ticket not found")
+        
+    if not ticket.verify_integrity():
+        raise HTTPException(status_code=400, detail="Ticket integrity violation: The ticket data has been altered unauthorizedly.")
     
     # Find recipient
     recip_result = await db.execute(select(User).where(User.email == transfer_data.recipient_email))
@@ -188,6 +213,20 @@ async def transfer_ticket(
         )
         ticket.status = TicketStatus.PENDING_VERIFICATION
         db.add(kyc_req)
+        
+        # Log transfer escalation action
+        from utils.audit import log_ticket_action
+        await log_ticket_action(
+            db=db,
+            ticket_id=ticket.id,
+            action="transfer_escalated",
+            old_owner_id=current_user.id,
+            new_owner_id=recipient.id,
+            transfer_count=ticket.transfer_count,
+            actor_id=current_user.id,
+            details=f"Transfer limit reached. Escalated to KYC queue for transfer to {transfer_data.recipient_email}."
+        )
+        
         await db.commit()
         
         return {
@@ -196,6 +235,7 @@ async def transfer_ticket(
         }
     
     # Normal Transfer ownership
+    old_owner_id = ticket.owner_id
     ticket.owner_id = recipient.id
     ticket.transfer_count += 1
     ticket.status = TicketStatus.UNASSIGNED # New owner must re-bind
@@ -203,6 +243,22 @@ async def transfer_ticket(
     ticket.public_key = None
     ticket.biometric_hash = None
     ticket.totp_secret = None
+    
+    # Re-sign the ticket for database integrity
+    ticket.row_signature = ticket.calculate_signature()
+    
+    # Log normal transfer action
+    from utils.audit import log_ticket_action
+    await log_ticket_action(
+        db=db,
+        ticket_id=ticket.id,
+        action="transfer",
+        old_owner_id=old_owner_id,
+        new_owner_id=recipient.id,
+        transfer_count=ticket.transfer_count,
+        actor_id=current_user.id,
+        details=f"Transferred ticket from {old_owner_id} to {recipient.id}"
+    )
     
     await db.commit()
     return {
