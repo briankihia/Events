@@ -53,13 +53,51 @@ async def verify_request(
     kyc_req.agent_notes = notes
     
     # If approved and it was for an override or verification
-    if approve and kyc_req.ticket_id:
+    if kyc_req.ticket_id:
         ticket_result = await db.execute(select(Ticket).where(Ticket.id == kyc_req.ticket_id))
         ticket = ticket_result.scalar_one_or_none()
         if ticket:
-            # For example, reset transfer count or allow one more
-            ticket.transfer_count = 0 
-            ticket.status = TicketStatus.UNASSIGNED
+            # Verify integrity
+            if not ticket.verify_integrity():
+                raise HTTPException(status_code=400, detail="Ticket integrity violation: The ticket data has been altered unauthorizedly.")
+            
+            from utils.audit import log_ticket_action
+            if approve:
+                old_owner_id = ticket.owner_id
+                # Reset transfer count and allow re-binding
+                ticket.transfer_count = 0 
+                ticket.status = TicketStatus.UNASSIGNED
+                ticket.credential_id = None
+                ticket.public_key = None
+                ticket.biometric_hash = None
+                ticket.totp_secret = None
+                
+                # Re-sign the ticket
+                ticket.row_signature = ticket.calculate_signature()
+                
+                # Log audit entry
+                await log_ticket_action(
+                    db=db,
+                    ticket_id=ticket.id,
+                    action="kyc_verify_approved",
+                    old_owner_id=old_owner_id,
+                    new_owner_id=ticket.owner_id,
+                    transfer_count=ticket.transfer_count,
+                    actor_id=current_agent.id,
+                    details=f"KYC Approved. Agent Notes: {notes}"
+                )
+            else:
+                # Log rejection audit entry (no ticket state change)
+                await log_ticket_action(
+                    db=db,
+                    ticket_id=ticket.id,
+                    action="kyc_verify_rejected",
+                    old_owner_id=ticket.owner_id,
+                    new_owner_id=ticket.owner_id,
+                    transfer_count=ticket.transfer_count,
+                    actor_id=current_agent.id,
+                    details=f"KYC Rejected. Agent Notes: {notes}"
+                )
             
     await db.commit()
     return {"message": f"Request {kyc_req.status} successfully"}
@@ -77,11 +115,34 @@ async def agent_override(
     
     if not ticket:
         raise HTTPException(status_code=404, detail="Ticket not found")
+        
+    # Verify integrity first
+    if not ticket.verify_integrity():
+        raise HTTPException(status_code=400, detail="Ticket integrity violation: The ticket data has been altered unauthorizedly.")
     
+    old_owner_id = ticket.owner_id
     ticket.status = TicketStatus.UNASSIGNED
-    ticket.device_uuid = None
+    ticket.credential_id = None
+    ticket.public_key = None
     ticket.biometric_hash = None
+    ticket.totp_secret = None
     ticket.transfer_count = 0
+    
+    # Re-sign the ticket
+    ticket.row_signature = ticket.calculate_signature()
+    
+    # Log audit entry
+    from utils.audit import log_ticket_action
+    await log_ticket_action(
+        db=db,
+        ticket_id=ticket.id,
+        action="agent_override",
+        old_owner_id=old_owner_id,
+        new_owner_id=ticket.owner_id,
+        transfer_count=ticket.transfer_count,
+        actor_id=current_agent.id,
+        details=f"Agent Override. Reason: {override_in.reason}. Notes: {override_in.agent_notes}"
+    )
     
     await db.commit()
     

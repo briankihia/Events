@@ -14,11 +14,16 @@ async def get_password_hash(password: str) -> str:
         salt = bcrypt.gensalt()
         return bcrypt.hashpw(password.encode("utf-8"), salt).decode("utf-8")
     return await anyio.to_thread.run_sync(hash_task)
-
 async def seed_data():
     async with engine.begin() as conn:
         # Create tables if they don't exist
         await conn.run_sync(Base.metadata.create_all)
+        try:
+            from sqlalchemy import text
+            await conn.execute(text("ALTER TABLE tickets ADD COLUMN row_signature VARCHAR;"))
+            print("Added row_signature column to tickets table.")
+        except Exception as ex:
+            print(f"row_signature column check: {str(ex)}")
     
     async with AsyncSessionLocal() as db:
         print("Seeding database...")
@@ -90,6 +95,7 @@ async def seed_data():
             )
             db.add(ticket1)
             await db.flush()
+            ticket1.row_signature = ticket1.calculate_signature()
 
         # 5. Assign Usher to Event
         result = await db.execute(select(EventStaff).where(EventStaff.user_id == usher.id, EventStaff.event_id == event1.id))

@@ -42,6 +42,12 @@ async def startup():
         # Create tables
         async with engine.begin() as conn:
             await conn.run_sync(Base.metadata.create_all)
+            try:
+                from sqlalchemy import text
+                await conn.execute(text("ALTER TABLE tickets ADD COLUMN row_signature VARCHAR;"))
+                logger.info("Added row_signature column to tickets table.")
+            except Exception as ex:
+                logger.info(f"row_signature column check: {str(ex)}")
         logger.info("Database tables verified/created.")
     except Exception as e:
         logger.error(f"Startup failed: {str(e)}")

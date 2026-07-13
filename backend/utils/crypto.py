@@ -1,5 +1,6 @@
 import time
 import base64
+import os
 from cryptography.hazmat.primitives.asymmetric import ec
 from cryptography.hazmat.primitives import hashes
 from cryptography.exceptions import InvalidSignature
@@ -78,3 +79,34 @@ def verify_qr_payload(payload: dict, signature: str, public_key: str) -> bool:
     
     # 3. Cryptographic Verification
     return verify_ecdsa_signature(public_key, signature, data_to_verify)
+
+import hmac
+import hashlib
+from cryptography.fernet import Fernet
+
+def get_fernet_key() -> bytes:
+    secret_key = os.getenv("SECRET_KEY", "kiama-secure-default-fallback-secret-key-2024")
+    key_hash = hashlib.sha256((secret_key + "_db_encryption_salt").encode('utf-8')).digest()
+    return base64.urlsafe_b64encode(key_hash)
+
+def encrypt_string(value: str) -> str:
+    if not value:
+        return value
+    f = Fernet(get_fernet_key())
+    return f.encrypt(value.encode('utf-8')).decode('utf-8')
+
+def decrypt_string(value: str) -> str:
+    if not value:
+        return value
+    f = Fernet(get_fernet_key())
+    try:
+        return f.decrypt(value.encode('utf-8')).decode('utf-8')
+    except Exception as e:
+        print(f"Decryption failed: {str(e)}")
+        return value
+
+def calculate_hmac_signature(data: str) -> str:
+    secret_key = os.getenv("SECRET_KEY", "kiama-secure-default-fallback-secret-key-2024")
+    hmac_key = hashlib.sha256((secret_key + "_row_signature_salt").encode('utf-8')).digest()
+    return hmac.new(hmac_key, data.encode('utf-8'), hashlib.sha256).hexdigest()
+

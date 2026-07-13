@@ -22,6 +22,20 @@ class TicketStatus(str, enum.Enum):
     CHECKED_IN = "checked_in"
 
 
+from sqlalchemy.types import TypeDecorator, String as SQLString
+from utils.crypto import encrypt_string, decrypt_string
+
+class EncryptedString(TypeDecorator):
+    impl = SQLString
+    cache_ok = True
+
+    def process_bind_param(self, value, dialect):
+        return encrypt_string(value)
+
+    def process_result_value(self, value, dialect):
+        return decrypt_string(value)
+
+
 class User(Base):
     __tablename__ = "users"
     id = Column(Integer, primary_key=True, index=True)
@@ -92,7 +106,21 @@ class Ticket(Base):
     transfer_count = Column(Integer, default=0)
     
     # TOTP Secret for QR Generation (encrypted in production)
-    totp_secret = Column(String, nullable=True)
+    totp_secret = Column(EncryptedString, nullable=True)
+    
+    # HMAC signature for database integrity hardening
+    row_signature = Column(String, nullable=True)
+    
+    def calculate_signature(self) -> str:
+        from utils.crypto import calculate_hmac_signature
+        data = f"{self.id}:{self.owner_id}:{self.transfer_count}"
+        return calculate_hmac_signature(data)
+
+    def verify_integrity(self) -> bool:
+        if not self.row_signature:
+            return False
+        import hmac
+        return hmac.compare_digest(self.row_signature, self.calculate_signature())
     
     # Relationships
     event = relationship("Event", back_populates="tickets")
@@ -122,4 +150,23 @@ class EventStaff(Base):
     
     user = relationship("User")
     event = relationship("Event")
+
+
+class TicketAuditLog(Base):
+    __tablename__ = "ticket_audit_logs"
+    id = Column(Integer, primary_key=True, index=True)
+    ticket_id = Column(Integer, ForeignKey("tickets.id"), nullable=False)
+    action = Column(String, nullable=False)  # purchase, bind, transfer, kyc_verify, agent_override, check_in
+    old_owner_id = Column(Integer, ForeignKey("users.id"), nullable=True)
+    new_owner_id = Column(Integer, ForeignKey("users.id"), nullable=True)
+    transfer_count = Column(Integer, nullable=False)
+    actor_id = Column(Integer, ForeignKey("users.id"), nullable=True)
+    timestamp = Column(DateTime, default=datetime.utcnow, nullable=False)
+    details = Column(String, nullable=True)
+
+    # Relationships
+    ticket = relationship("Ticket")
+    actor = relationship("User", foreign_keys=[actor_id])
+    old_owner = relationship("User", foreign_keys=[old_owner_id])
+    new_owner = relationship("User", foreign_keys=[new_owner_id])
 
