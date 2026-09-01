@@ -75,14 +75,49 @@ export function StaffManagement() {
 
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: 24 }}>
-      <div style={{ ...CSS.glassPanel, padding: 24 }}>
+      <style>{`
+        .staff-form-grid {
+          display: flex;
+          gap: 12px;
+          margin-bottom: 24px;
+          align-items: flex-end;
+          flex-wrap: wrap;
+        }
+        .staff-event-select {
+          flex: 1;
+          min-width: 240px;
+        }
+        .staff-add-form {
+          flex: 1.5;
+          min-width: 280px;
+        }
+        @media (max-width: 640px) {
+          .staff-form-grid {
+            flex-direction: column;
+            align-items: stretch;
+          }
+          .staff-event-select, .staff-add-form {
+            width: 100%;
+            min-width: 0;
+          }
+          .staff-add-row {
+            flex-direction: column;
+            align-items: stretch;
+          }
+          .staff-add-row button {
+            width: 100%;
+            padding: 12px !important;
+          }
+        }
+      `}</style>
+      <div style={{ ...CSS.glassPanel, padding: "clamp(16px, 4vw, 24px)" }}>
         <SectionLabel>Assign Event Staff (Ushers)</SectionLabel>
         <p style={{ fontSize: 13, color: THEME.textSecondary, marginBottom: 20 }}>
           Assign trusted personnel to scan tickets at the gate. They will only have access during the event window.
         </p>
 
-        <div style={{ display: "flex", gap: 12, marginBottom: 24, alignItems: "flex-end" }}>
-          <div style={{ flex: 1 }}>
+        <div className="staff-form-grid">
+          <div className="staff-event-select">
             <label style={{ fontSize: 11, color: THEME.textSecondary, letterSpacing: "0.06em", display: "block", marginBottom: 5 }}>Select Event</label>
             <select 
               value={selectedEventId} 
@@ -104,8 +139,8 @@ export function StaffManagement() {
               ))}
             </select>
           </div>
-          <div style={{ flex: 1.5 }}>
-            <form onSubmit={handleAddStaff} style={{ display: "flex", gap: 8, alignItems: "flex-end" }}>
+          <div className="staff-add-form">
+            <form onSubmit={handleAddStaff} className="staff-add-row" style={{ display: "flex", gap: 8, alignItems: "flex-end" }}>
               <div style={{ flex: 1 }}>
                 <Input 
                   label="Staff Email" 

@@ -123,7 +123,7 @@ export function MarketplaceDashboard({ onOpenAuth }) {
 
           {/* Event Grid */}
           {isLoading ? (
-            <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(300px, 1fr))", gap: 24 }}>
+            <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(min(100%, 280px), 1fr))", gap: "clamp(16px, 3vw, 24px)" }}>
               {[1, 2, 3].map(i => (
                 <div key={i} style={{ height: 400, background: THEME.surface, borderRadius: 24, animation: "pulse 1.5s infinite" }} />
               ))}
@@ -135,8 +135,8 @@ export function MarketplaceDashboard({ onOpenAuth }) {
           ) : (
             <div style={{ 
               display: "grid", 
-              gridTemplateColumns: "repeat(auto-fill, minmax(300px, 1fr))", 
-              gap: 24 
+              gridTemplateColumns: "repeat(auto-fill, minmax(min(100%, 280px), 1fr))", 
+              gap: "clamp(16px, 3vw, 24px)" 
             }}>
               {events.map(event => (
                 <EventCard 
