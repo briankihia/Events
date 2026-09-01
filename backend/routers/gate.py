@@ -1,4 +1,4 @@
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, Depends, HTTPException, status, Request
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy import select
 from sqlalchemy.orm import selectinload
@@ -11,6 +11,7 @@ from models import Ticket, User, TicketStatus, UserRole, Event, EventStaff
 from schemas import GateValidateRequest, GateSyncResponse, CheckInResponse, TicketSyncInfo, HandshakeResponse, ActiveAssignment
 from routers.auth import get_current_user
 from utils.crypto import verify_qr_payload
+from limiter import limiter
 
 # The public key corresponding to the backend's master private key
 MASTER_PUBLIC_KEY = os.getenv("MASTER_PUBLIC_KEY", "03fdf4907810a9f5d9462a1ae09feee5ab205d32798b0ffcc379442021f84c5bbf")
@@ -43,7 +44,9 @@ async def check_gate_access(event_id: int, user: User, db: AsyncSession):
     )
 
 @router.post("/validate", response_model=CheckInResponse)
+@limiter.limit("60/minute")
 async def validate_ticket(
+    http_request: Request,
     request: GateValidateRequest,
     db: AsyncSession = Depends(get_db),
     current_user: User = Depends(get_current_user)
@@ -144,7 +147,9 @@ async def validate_ticket(
     }
 
 @router.get("/sync/{event_id}", response_model=GateSyncResponse)
+@limiter.limit("20/minute")
 async def sync_manifest(
+    request: Request,
     event_id: int,
     db: AsyncSession = Depends(get_db),
     current_user: User = Depends(get_current_user)
@@ -188,7 +193,9 @@ async def sync_manifest(
     }
 
 @router.get("/handshake", response_model=HandshakeResponse)
+@limiter.limit("20/minute")
 async def handshake(
+    request: Request,
     db: AsyncSession = Depends(get_db),
     current_user: User = Depends(get_current_user)
 ):

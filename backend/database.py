@@ -15,7 +15,7 @@ elif DATABASE_URL.startswith("postgresql://"):
 
 engine = create_async_engine(
     DATABASE_URL,
-    echo=True,
+    echo=(os.getenv("SQL_ECHO", "false").lower() == "true"),
     future=True,
     # Connect args: 
     # - SQLite: needs check_same_thread: False

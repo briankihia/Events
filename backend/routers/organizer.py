@@ -1,13 +1,17 @@
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, Request
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy import select, func
 from sqlalchemy.orm import selectinload
 from typing import List
 from datetime import datetime, timedelta
+import logging
 from database import get_db
 from models import User, Event, TicketTier, Ticket, UserRole, TicketStatus, EventStaff
 from schemas import EventCreate, EventResponse, TicketTierCreate, StaffAddRequest, StaffResponse
 from routers.auth import get_current_user
+from limiter import limiter
+
+logger = logging.getLogger("kiama.organizer")
 
 router = APIRouter()
 
@@ -17,7 +21,9 @@ async def check_organizer(user: User = Depends(get_current_user)):
     return user
 
 @router.post("/events", response_model=EventResponse)
+@limiter.limit("20/minute")
 async def create_event(
+    request: Request,
     event_in: EventCreate, 
     db: AsyncSession = Depends(get_db),
     current_user: User = Depends(check_organizer)
@@ -57,13 +63,11 @@ async def create_event(
         
         return new_event
     except Exception as e:
-        import logging
-        logger = logging.getLogger(__name__)
-        logger.error(f"Error creating event: {str(e)}")
+        logger.error(f"Error creating event: {str(e)}", exc_info=True)
         # Check for payload size issues or database errors
         if "value too long" in str(e).lower():
              raise HTTPException(status_code=413, detail="Image banner is too large. Please use a smaller file.")
-        raise HTTPException(status_code=500, detail=f"Internal Server Error: {str(e)}")
+        raise HTTPException(status_code=500, detail="Failed to create event. Please verify your event details and try again.")
 
 @router.get("/my-events", response_model=List[EventResponse])
 async def get_my_events(
@@ -139,10 +143,8 @@ async def get_analytics(
             "sparkline": sparkline
         }
     except Exception as e:
-        import logging
-        logger = logging.getLogger(__name__)
-        logger.error(f"Error in analytics: {str(e)}")
-        raise HTTPException(status_code=500, detail=f"Analytics Error: {str(e)}")
+        logger.error(f"Error in analytics: {str(e)}", exc_info=True)
+        raise HTTPException(status_code=500, detail="Failed to load analytics.")
 
 # Staff Management
 @router.post("/events/{event_id}/staff", response_model=StaffResponse)
