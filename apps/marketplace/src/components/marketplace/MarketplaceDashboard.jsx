@@ -25,7 +25,23 @@ export function MarketplaceDashboard({ onOpenAuth }) {
         const categoryParam = filter === "All" ? "" : `?category=${filter}`;
         const response = await api.get(`/marketplace/events${categoryParam}`);
         
-        const mappedEvents = response.data.map(ev => ({
+        const now = new Date();
+        const liveCutoff = new Date(now.getTime() - (12 * 60 * 60 * 1000));
+        
+        const parseEventDate = (dateStr) => {
+          if (!dateStr) return new Date();
+          if (dateStr instanceof Date) return dateStr;
+          const str = String(dateStr).trim();
+          const normalized = str.includes(' ') && !str.includes('T') ? str.replace(' ', 'T') : str;
+          const withZone = (normalized.endsWith('Z') || normalized.includes('+')) ? normalized : normalized + 'Z';
+          const d = new Date(withZone);
+          return isNaN(d.getTime()) ? new Date(str) : d;
+        };
+
+        // Filter for active/upcoming events only
+        const activeOnly = response.data.filter(ev => parseEventDate(ev.date) >= liveCutoff);
+        
+        const mappedEvents = activeOnly.map(ev => ({
           ...ev,
           name: ev.title,
           price: ev.tiers?.length > 0 ? Math.min(...ev.tiers.map(t => t.price)) : 0,
@@ -39,7 +55,7 @@ export function MarketplaceDashboard({ onOpenAuth }) {
             : "linear-gradient(135deg, #78350f 0%, #f59e0b 100%)",
           tags: [ev.category, "Secure Protocol"],
           verified: ev.security_policy_accepted,
-          date: new Date(ev.date).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })
+          date: parseEventDate(ev.date).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })
         }));
         
         setEvents(mappedEvents);
