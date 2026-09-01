@@ -84,7 +84,7 @@ export function OrganizerStats() {
     <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
       <div style={{ 
         display: "grid", 
-        gridTemplateColumns: "repeat(auto-fit, minmax(240px, 1fr))", 
+        gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 200px), 1fr))", 
         gap: 10 
       }}>
         <StatCard
@@ -103,7 +103,7 @@ export function OrganizerStats() {
       </div>
 
       {/* Ticket Distribution */}
-      <div style={{ ...CSS.glassPanel, padding: "18px 20px", display: "flex", alignItems: "center", gap: 24 }}>
+      <div style={{ ...CSS.glassPanel, padding: "18px 20px", display: "flex", alignItems: "center", flexWrap: "wrap", gap: 20 }}>
         <div style={{ flexShrink: 0 }}>
           <svg width="72" height="72" viewBox="0 0 72 72">
             <circle cx="36" cy="36" r={r} fill="none" stroke="rgba(255,255,255,0.06)" strokeWidth="6" />

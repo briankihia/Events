@@ -194,33 +194,44 @@ export function UserDashboard() {
           gap: 12px;
           padding: 12px 16px;
           transition: all 0.2s;
+          width: 100%;
+          max-width: 100%;
         }
         .ticket-actions {
           display: flex;
           gap: 6px;
+          flex-shrink: 0;
         }
-        @media (max-width: 600px) {
+        @media (max-width: 640px) {
           .ticket-row {
             flex-direction: column;
-            align-items: flex-start;
-            gap: 16px;
-          }
-          .ticket-info {
-            width: 100%;
-          }
-          .ticket-actions {
-            width: 100%;
-            justify-content: space-between;
-          }
-          .ticket-actions button {
-            flex: 1;
-            padding: 8px !important;
+            align-items: stretch;
+            gap: 12px;
+            padding: 14px;
           }
           .ticket-header {
             display: flex;
             width: 100%;
             align-items: center;
-            gap: 12px;
+            gap: 10px;
+          }
+          .ticket-info {
+            flex: 1;
+            min-width: 0;
+            overflow: hidden;
+            text-overflow: ellipsis;
+          }
+          .ticket-actions {
+            width: 100%;
+            display: flex;
+            flex-direction: row;
+            gap: 8px;
+          }
+          .ticket-actions button {
+            flex: 1;
+            padding: 10px 8px !important;
+            text-align: center;
+            font-size: 11px !important;
           }
         }
       `}</style>
@@ -228,9 +239,10 @@ export function UserDashboard() {
         <div style={{
           position: "fixed", inset: 0, zIndex: 1000,
           background: "rgba(0,0,0,0.8)", backdropFilter: "blur(10px)",
-          display: "flex", alignItems: "center", justifyContent: "center"
+          display: "flex", alignItems: "center", justifyContent: "center",
+          padding: 16
         }}>
-          <div style={{ ...CSS.glassPanel, width: 320, padding: 30, textAlign: "center", display: "flex", flexDirection: "column", gap: 20 }}>
+          <div style={{ ...CSS.glassPanel, width: "100%", maxWidth: 320, padding: 24, textAlign: "center", display: "flex", flexDirection: "column", gap: 20 }}>
             <div style={{ fontSize: 40 }}>{bindingProgress === 100 ? "✓" : "📱"}</div>
             <div>
               <div style={{ fontSize: 16, fontWeight: 700, color: THEME.textPrimary }}>
@@ -260,7 +272,7 @@ export function UserDashboard() {
         />
       )}
 
-      <div style={{ ...CSS.glassPanel, padding: "20px 22px", display: "flex", justifyContent: "space-between", alignItems: "center" }}>
+      <div style={{ ...CSS.glassPanel, padding: "clamp(16px, 4vw, 20px)", display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 12 }}>
         <div>
           <div style={{ fontSize: 24, fontWeight: 700, color: THEME.textPrimary, ...CSS.display }}>My Tickets</div>
           <div style={{ fontSize: 13, color: THEME.textSecondary, marginTop: 4 }}>
@@ -334,24 +346,26 @@ export function UserDashboard() {
         return (
           <div style={{ 
             ...CSS.glassPanel, 
-            padding: "24px", 
+            padding: "clamp(16px, 4vw, 24px)", 
             background: isPast 
               ? "linear-gradient(135deg, rgba(16, 185, 129, 0.1) 0%, rgba(10, 10, 10, 0.6) 100%)"
               : "linear-gradient(135deg, rgba(16, 185, 129, 0.15) 0%, rgba(10, 10, 10, 0.6) 100%)",
             border: `1px solid ${THEME.emerald}66`,
             display: "flex",
             flexDirection: "column",
-            gap: 20
+            gap: 16,
+            maxWidth: "100%",
+            overflow: "hidden"
           }}>
-            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start" }}>
-              <div>
-                <div style={{ fontSize: 10, color: THEME.emerald, fontWeight: 800, letterSpacing: "0.15em", textTransform: "uppercase", marginBottom: 8 }}>
+            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", flexWrap: "wrap", gap: 10 }}>
+              <div style={{ flex: 1, minWidth: 200 }}>
+                <div style={{ fontSize: 10, color: THEME.emerald, fontWeight: 800, letterSpacing: "0.15em", textTransform: "uppercase", marginBottom: 6 }}>
                   {isPast ? "Protocol Active · Event Live" : "Upcoming Protocol Activation"}
                 </div>
-                <div style={{ fontSize: 22, fontWeight: 800, color: THEME.textPrimary, ...CSS.display }}>
+                <div style={{ fontSize: "clamp(18px, 4.5vw, 22px)", fontWeight: 800, color: THEME.textPrimary, ...CSS.display, wordBreak: "break-word" }}>
                   {nextTicket.event.title}
                 </div>
-                <div style={{ fontSize: 13, color: THEME.textSecondary, marginTop: 4 }}>
+                <div style={{ fontSize: 12, color: THEME.textSecondary, marginTop: 4 }}>
                   {nextTicket.event.venue}
                 </div>
               </div>
@@ -362,12 +376,14 @@ export function UserDashboard() {
 
             <div style={{ 
               background: "rgba(0,0,0,0.3)", 
-              padding: "16px 20px", 
+              padding: "16px clamp(10px, 3vw, 20px)", 
               borderRadius: 12, 
               border: `1px solid ${THEME.glassBorder}`,
               display: "flex",
-              justifyContent: "center",
-              gap: 24
+              justifyContent: "space-around",
+              alignItems: "center",
+              gap: "clamp(6px, 2.5vw, 24px)",
+              width: "100%"
             }}>
               {[
                 { val: days, label: "DAYS" },
@@ -375,9 +391,9 @@ export function UserDashboard() {
                 { val: mins, label: "MIN" },
                 { val: secs, label: "SEC" }
               ].map(unit => (
-                <div key={unit.label} style={{ textAlign: "center" }}>
+                <div key={unit.label} style={{ textAlign: "center", flex: 1, minWidth: 0 }}>
                   <div style={{ 
-                    fontSize: 32, 
+                    fontSize: "clamp(20px, 6vw, 32px)", 
                     fontWeight: 800, 
                     color: isPast ? THEME.emerald : THEME.textPrimary, 
                     ...CSS.mono,
@@ -385,7 +401,7 @@ export function UserDashboard() {
                   }}>
                     {unit.val.toString().padStart(2, '0')}
                   </div>
-                  <div style={{ fontSize: 9, color: THEME.textMuted, marginTop: 6, letterSpacing: "0.1em" }}>{unit.label}</div>
+                  <div style={{ fontSize: "clamp(8px, 2vw, 10px)", color: THEME.textMuted, marginTop: 6, letterSpacing: "0.1em" }}>{unit.label}</div>
                 </div>
               ))}
             </div>

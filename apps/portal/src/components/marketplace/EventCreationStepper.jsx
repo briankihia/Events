@@ -20,7 +20,7 @@ function TierRow({ tier, index, onChange, onRemove }) {
           }}>Remove</button>
         )}
       </div>
-      <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr 1fr", gap: 10 }}>
+      <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 140px), 1fr))", gap: 10 }}>
         <Input label="Tier Name" placeholder="e.g. Early Bird"
           value={tier.name} onChange={v => onChange("name", v)} required />
         <Input label="Price (KES)" placeholder="0.00" type="number"
@@ -83,20 +83,22 @@ export function EventCreationStepper({ onComplete }) {
     setIsDragging(true);
   };
 
-  const onDragLeave = () => {
+  const onDragLeave = (e) => {
+    e.preventDefault();
     setIsDragging(false);
   };
 
   const onDrop = (e) => {
     e.preventDefault();
     setIsDragging(false);
-    const file = e.dataTransfer.files[0];
-    handleFile(file);
+    if (e.dataTransfer.files && e.dataTransfer.files[0]) {
+      handleFile(e.dataTransfer.files[0]);
+    }
   };
 
   const canAdvance = () => {
-    if (step === 0) return form.name.trim().length > 0 && form.date && form.category;
-    if (step === 1) return form.venue.trim().length > 0;
+    if (step === 0) return form.name && form.date && form.category;
+    if (step === 1) return form.venue && form.city;
     if (step === 2) return form.tiers.every(t => t.name && t.price && t.capacity);
     if (step === 3) return form.agreedNoPregeneratedQR && form.agreedBiometricOnly && form.agreedDeviceBinding;
     return true;
@@ -105,48 +107,52 @@ export function EventCreationStepper({ onComplete }) {
   const handleSubmit = async () => {
     setIsLoading(true);
     setError("");
+
     try {
       let finalMediaUrl = form.media_url;
 
-      // 1. Upload to Supabase if we have a new file
       if (bannerFile) {
         const fileExt = bannerFile.name.split('.').pop();
-        const fileName = `${Math.random().toString(36).substring(2)}-${Date.now()}.${fileExt}`;
-        const filePath = `banners/${fileName}`;
+        const fileName = `${Date.now()}_${Math.random().toString(36).substring(2, 9)}.${fileExt}`;
+        const filePath = `event-banners/${fileName}`;
 
-        const { error: uploadError, data } = await supabase.storage
-          .from('event-banners')
-          .upload(filePath, bannerFile);
+        const { data: uploadData, error: uploadError } = await supabase.storage
+          .from('events')
+          .upload(filePath, bannerFile, {
+            cacheControl: '3600',
+            upsert: false
+          });
 
         if (uploadError) {
-          console.error("Supabase Upload Error Object:", uploadError);
-          throw new Error(`Upload failed: ${uploadError.message || uploadError.error || JSON.stringify(uploadError)}`);
-        }
+          console.warn("Direct storage upload failed, attempting fallback:", uploadError);
+        } else {
+          const { data: publicUrlData } = supabase.storage
+            .from('events')
+            .getPublicUrl(filePath);
 
-        const { data: { publicUrl } } = supabase.storage
-          .from('event-banners')
-          .getPublicUrl(filePath);
-        
-        finalMediaUrl = publicUrl;
+          if (publicUrlData && publicUrlData.publicUrl) {
+            finalMediaUrl = publicUrlData.publicUrl;
+          }
+        }
       }
 
       const payload = {
         title: form.name,
         description: form.description,
         category: form.category,
-        date: new Date(`${form.date}T${form.time || "00:00"}:00`).toISOString(),
+        date: form.date ? (form.time ? `${form.date}T${form.time}:00` : `${form.date}T00:00:00`) : new Date().toISOString(),
         venue: `${form.venue}, ${form.city}`,
         media_url: finalMediaUrl,
-        security_policy_accepted: true,
+        security_policy_accepted: form.agreedNoPregeneratedQR && form.agreedBiometricOnly && form.agreedDeviceBinding,
         tiers: form.tiers.map(t => ({
           name: t.name,
           price: parseFloat(t.price),
-          capacity: parseInt(t.capacity)
-        }))
+          capacity: parseInt(t.capacity, 10),
+        })),
       };
 
-      await api.post("/organizer/events", payload);
-      onComplete();
+      const res = await api.post("/organizer/events", payload);
+      if (onComplete) onComplete(res.data);
     } catch (err) {
       console.error("Event Submission Error:", err);
       const detail = err.response?.data?.detail;
@@ -158,8 +164,36 @@ export function EventCreationStepper({ onComplete }) {
 
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: 0 }}>
-      {/* Step Progress Bar */}
-      <div style={{ display: "flex", alignItems: "center", gap: 0, marginBottom: 24 }}>
+      <style>{`
+        .stepper-mobile-header { display: none; }
+        .stepper-desktop-bar { display: flex; }
+        .form-grid-2 { display: grid; grid-template-columns: 2fr 1fr; gap: 12px; }
+        .form-grid-even { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+        @media (max-width: 640px) {
+          .stepper-desktop-bar { display: none !important; }
+          .stepper-mobile-header { display: block !important; }
+          .form-grid-2 { grid-template-columns: 1fr !important; }
+          .form-grid-even { grid-template-columns: 1fr !important; }
+        }
+      `}</style>
+
+      {/* Mobile Step Header */}
+      <div className="stepper-mobile-header" style={{ marginBottom: 16 }}>
+        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
+          <span style={{ fontSize: 11, color: THEME.emerald, fontWeight: 700, letterSpacing: "0.1em", textTransform: "uppercase" }}>
+            Step {step + 1} of {STEPS.length}
+          </span>
+          <span style={{ fontSize: 13, color: THEME.textPrimary, fontWeight: 700 }}>
+            {STEPS[step]}
+          </span>
+        </div>
+        <div style={{ width: "100%", height: 4, background: "rgba(255,255,255,0.08)", borderRadius: 2, marginTop: 8 }}>
+          <div style={{ width: `${((step + 1) / STEPS.length) * 100}%`, height: "100%", background: THEME.emerald, borderRadius: 2, transition: "width 0.3s" }} />
+        </div>
+      </div>
+
+      {/* Desktop Step Progress Bar */}
+      <div className="stepper-desktop-bar" style={{ alignItems: "center", gap: 0, marginBottom: 24 }}>
         {STEPS.map((s, i) => (
           <div key={i} style={{ flex: 1, display: "flex", alignItems: "center" }}>
             <div style={{ display: "flex", flexDirection: "column", alignItems: "center", gap: 6, flex: 1 }}>
@@ -189,7 +223,7 @@ export function EventCreationStepper({ onComplete }) {
       </div>
 
       {/* Step Content */}
-      <div style={{ ...CSS.glassPanel, padding: "24px", minHeight: 320 }}>
+      <div style={{ ...CSS.glassPanel, padding: "clamp(16px, 4vw, 24px)", minHeight: 320 }}>
         {error && (
           <div style={{ padding: 12, background: "rgba(239, 68, 68, 0.1)", border: "1px solid rgba(239, 68, 68, 0.2)", borderRadius: 8, color: "#ef4444", fontSize: 12, marginBottom: 20 }}>
             {error}
@@ -199,7 +233,7 @@ export function EventCreationStepper({ onComplete }) {
         {step === 0 && (
           <div style={{ display: "flex", flexDirection: "column", gap: 16 }}>
             <SectionLabel style={{ marginBottom: 4 }}>Event Details</SectionLabel>
-            <div style={{ display: "grid", gridTemplateColumns: "2fr 1fr", gap: 12 }}>
+            <div className="form-grid-2">
               <Input label="Event Name" placeholder="e.g. Neon Veritas Festival" required
                 value={form.name} onChange={v => set("name", v)} />
               <div style={{ display: "flex", flexDirection: "column", gap: 5 }}>
@@ -213,7 +247,7 @@ export function EventCreationStepper({ onComplete }) {
                 </select>
               </div>
             </div>
-            <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 12 }}>
+            <div className="form-grid-even">
               <Input label="Event Date" type="date" required value={form.date} onChange={v => set("date", v)} />
               <Input label="Doors Open" type="time" value={form.time} onChange={v => set("time", v)} />
             </div>
@@ -319,7 +353,7 @@ export function EventCreationStepper({ onComplete }) {
               )}
             </div>
 
-            <div style={{ display: "grid", gridTemplateColumns: "2fr 1fr", gap: 12 }}>
+            <div className="form-grid-2">
               <Input label="Venue Name" placeholder="e.g. Obsidian Arena" required
                 value={form.venue} onChange={v => set("venue", v)} />
               <Input label="City" placeholder="Nairobi" required

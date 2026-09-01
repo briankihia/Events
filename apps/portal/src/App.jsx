@@ -56,8 +56,18 @@ function AppContent() {
     }}>
       <style>{`
         @import url('https://fonts.googleapis.com/css2?family=Syne:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&family=Cabinet+Grotesk:wght@400;500;700;800&display=swap');
-        * { box-sizing: border-box; margin: 0; padding: 0; }
-        body { background: #0A0A0A; }
+        *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+        html, body, #root {
+          width: 100%;
+          max-width: 100%;
+          overflow-x: hidden !important;
+          position: relative;
+          background: #0A0A0A;
+        }
+        img, svg, video, canvas {
+          max-width: 100%;
+          height: auto;
+        }
         ::-webkit-scrollbar { width: 4px; }
         ::-webkit-scrollbar-thumb { background: #222830; border-radius: 4px; }
         ::-webkit-scrollbar-track { background: transparent; }
@@ -68,9 +78,9 @@ function AppContent() {
           .search-kbd { display: none; }
           .search-text { display: none; }
           .nav-container { padding: 0 12px !important; }
-          .main-content { padding: 20px 16px !important; }
+          .main-content { padding: 20px 12px !important; max-width: 100vw !important; overflow-x: hidden !important; }
           .footer-container { flex-direction: column; gap: 20px; text-align: center; }
-          .hero-title { font-size: 32px !important; }
+          .hero-title { font-size: clamp(28px, 7vw, 36px) !important; }
           .nav-items { gap: 0 !important; }
         }
       `}</style>

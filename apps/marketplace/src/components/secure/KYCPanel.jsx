@@ -76,7 +76,7 @@ export function KYCPanel({ ticket, onClose, onApprove, onReject }) {
       )}
 
       {/* Panel */}
-      <div style={{ position: "fixed", right: 0, top: 0, bottom: 0, width: 440, maxWidth: "95vw", background: THEME.charcoal, borderLeft: `1px solid ${THEME.glassBorder}`, zIndex: 150, display: "flex", flexDirection: "column" }}>
+      <div style={{ position: "fixed", right: 0, top: 0, bottom: 0, width: 440, maxWidth: "100vw", background: THEME.charcoal, borderLeft: `1px solid ${THEME.glassBorder}`, zIndex: 150, display: "flex", flexDirection: "column" }}>
         <div style={{ padding: "18px 20px 0", flexShrink: 0 }}>
           <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", marginBottom: 14 }}>
             <div style={{ display: "flex", alignItems: "center", gap: 10 }}>

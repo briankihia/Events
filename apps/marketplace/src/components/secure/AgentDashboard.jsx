@@ -78,7 +78,7 @@ export function AgentDashboard() {
       )}
 
       {/* Stats row */}
-      <div style={{ display: "grid", gridTemplateColumns: "repeat(3, 1fr)", gap: 10 }}>
+      <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 100px), 1fr))", gap: 10 }}>
         {[
           { label: "In Queue", value: queue.length, color: THEME.gold },
           { label: "Cleared", value: resolved.length, color: THEME.emerald },
