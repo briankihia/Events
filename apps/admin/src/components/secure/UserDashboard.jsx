@@ -12,10 +12,15 @@ import { useAuth } from "../../context/AuthContext";
 
 const parseUTCDate = (dateStr) => {
   if (!dateStr) return new Date();
-  // Ensure the date is treated as UTC if no timezone is provided
-  return (dateStr.endsWith('Z') || dateStr.includes('+')) 
-    ? new Date(dateStr) 
-    : new Date(dateStr + 'Z');
+  if (dateStr instanceof Date) return dateStr;
+  const str = String(dateStr).trim();
+  // Ensure standard ISO-8601 parsing by replacing space with 'T'
+  const normalized = str.includes(' ') && !str.includes('T') ? str.replace(' ', 'T') : str;
+  const withZone = (normalized.endsWith('Z') || normalized.includes('+')) 
+    ? normalized 
+    : normalized + 'Z';
+  const d = new Date(withZone);
+  return isNaN(d.getTime()) ? new Date(str) : d;
 };
 
 export function UserDashboard() {
@@ -252,17 +257,31 @@ export function UserDashboard() {
       {/* Next Event Countdown */}
       {tickets.length > 0 && (() => {
         // Filter out tickets that are already used or transferred
-        const activeTickets = tickets.filter(t => t.status !== 'used' && t.status !== 'transferred' && t.status !== 'CHECKED_IN');
+        const activeTickets = tickets.filter(t => t.status !== 'used' && t.status !== 'transferred' && t.status !== 'CHECKED_IN' && t.event);
         if (activeTickets.length === 0) return null;
 
-        const sorted = [...activeTickets].sort((a, b) => parseUTCDate(a.event.date) - parseUTCDate(b.event.date));
-        const nextTicket = sorted.find(t => parseUTCDate(t.event.date) > now) || sorted[0];
+        const sorted = [...activeTickets].sort((a, b) => parseUTCDate(a.event?.date) - parseUTCDate(b.event?.date));
+        const upcomingTicket = sorted.find(t => parseUTCDate(t.event?.date) > now);
+        const nextTicket = upcomingTicket || sorted[sorted.length - 1];
+        if (!nextTicket || !nextTicket.event) return null;
+
+        const eventDate = parseUTCDate(nextTicket.event.date);
+        const diff = eventDate - now;
+        const isPast = diff <= 0;
+        const remaining = isPast ? 0 : diff;
+
+        const days = Math.floor(remaining / (1000 * 60 * 60 * 24));
+        const hours = Math.floor((remaining % (1000 * 60 * 60 * 24)) / (1000 * 60 * 60));
+        const mins = Math.floor((remaining % (1000 * 60 * 60)) / (1000 * 60));
+        const secs = Math.floor((remaining % (1000 * 60)) / 1000);
         
         return (
           <div style={{ 
             ...CSS.glassPanel, 
             padding: "24px", 
-            background: "linear-gradient(135deg, rgba(16, 185, 129, 0.15) 0%, rgba(10, 10, 10, 0.6) 100%)",
+            background: isPast 
+              ? "linear-gradient(135deg, rgba(16, 185, 129, 0.1) 0%, rgba(10, 10, 10, 0.6) 100%)"
+              : "linear-gradient(135deg, rgba(16, 185, 129, 0.15) 0%, rgba(10, 10, 10, 0.6) 100%)",
             border: `1px solid ${THEME.emerald}66`,
             display: "flex",
             flexDirection: "column",
@@ -271,7 +290,7 @@ export function UserDashboard() {
             <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start" }}>
               <div>
                 <div style={{ fontSize: 10, color: THEME.emerald, fontWeight: 800, letterSpacing: "0.15em", textTransform: "uppercase", marginBottom: 8 }}>
-                  Upcoming Protocol Activation
+                  {isPast ? "Protocol Active · Event Live" : "Upcoming Protocol Activation"}
                 </div>
                 <div style={{ fontSize: 22, fontWeight: 800, color: THEME.textPrimary, ...CSS.display }}>
                   {nextTicket.event.title}
@@ -280,7 +299,9 @@ export function UserDashboard() {
                   {nextTicket.event.venue}
                 </div>
               </div>
-              <Badge variant="success">Hardware Linked</Badge>
+              <Badge variant={isPast ? "emerald" : "success"}>
+                {isPast ? "Doors Open" : "Hardware Linked"}
+              </Badge>
             </div>
 
             <div style={{ 
@@ -292,36 +313,25 @@ export function UserDashboard() {
               justifyContent: "center",
               gap: 24
             }}>
-              {(() => {
-                const diff = parseUTCDate(nextTicket.event.date) - now;
-                const isPast = diff <= 0;
-                const absDiff = Math.abs(diff);
-                
-                const days = Math.floor(absDiff / (1000 * 60 * 60 * 24));
-                const hours = Math.floor((absDiff % (1000 * 60 * 60 * 24)) / (1000 * 60 * 60));
-                const mins = Math.floor((absDiff % (1000 * 60 * 60)) / (1000 * 60));
-                const secs = Math.floor((absDiff % (1000 * 60)) / 1000);
-
-                return [
-                  { val: days, label: "DAYS" },
-                  { val: hours, label: "HRS" },
-                  { val: mins, label: "MIN" },
-                  { val: secs, label: "SEC" }
-                ].map(unit => (
-                  <div key={unit.label} style={{ textAlign: "center" }}>
-                    <div style={{ 
-                      fontSize: 32, 
-                      fontWeight: 800, 
-                      color: isPast ? THEME.emerald : THEME.textPrimary, 
-                      ...CSS.mono,
-                      lineHeight: 1
-                    }}>
-                      {unit.val.toString().padStart(2, '0')}
-                    </div>
-                    <div style={{ fontSize: 9, color: THEME.textMuted, marginTop: 6, letterSpacing: "0.1em" }}>{unit.label}</div>
+              {[
+                { val: days, label: "DAYS" },
+                { val: hours, label: "HRS" },
+                { val: mins, label: "MIN" },
+                { val: secs, label: "SEC" }
+              ].map(unit => (
+                <div key={unit.label} style={{ textAlign: "center" }}>
+                  <div style={{ 
+                    fontSize: 32, 
+                    fontWeight: 800, 
+                    color: isPast ? THEME.emerald : THEME.textPrimary, 
+                    ...CSS.mono,
+                    lineHeight: 1
+                  }}>
+                    {unit.val.toString().padStart(2, '0')}
                   </div>
-                ));
-              })()}
+                  <div style={{ fontSize: 9, color: THEME.textMuted, marginTop: 6, letterSpacing: "0.1em" }}>{unit.label}</div>
+                </div>
+              ))}
             </div>
           </div>
         );
