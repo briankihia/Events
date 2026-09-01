@@ -36,6 +36,7 @@ export function UserDashboard() {
   const [bindingProgress, setBindingProgress] = useState(0);
   const [bindingTicketId, setBindingTicketId] = useState(null);
   const [selectedTicketForQR, setSelectedTicketForQR] = useState(null);
+  const [noticeModal, setNoticeModal] = useState(null);
   const [now, setNow] = useState(new Date());
 
   // Update clock for countdown
@@ -49,9 +50,9 @@ export function UserDashboard() {
 
   const { user } = useAuth();
 
-  const fetchTickets = async () => {
-    setIsLoading(true);
+  const fetchTickets = useCallback(async () => {
     try {
+      setIsLoading(true);
       const response = await api.get("/tickets/my-tickets");
       setTickets(response.data);
     } catch (err) {
@@ -60,22 +61,20 @@ export function UserDashboard() {
     } finally {
       setIsLoading(false);
     }
-  };
+  }, []);
 
   useEffect(() => {
     fetchTickets();
-  }, []);
+  }, [fetchTickets]);
 
   const handleBindTicket = async (ticketId) => {
     setIsBinding(true);
     setBindingTicketId(ticketId);
-    setBindingProgress(0);
+    setBindingProgress(10);
     
-    let p = 0;
     const interval = setInterval(() => {
-      p += 5;
-      setBindingProgress(Math.min(95, p));
-    }, 100);
+      setBindingProgress(prev => (prev < 90 ? prev + 15 : prev));
+    }, 400);
 
     try {
       const hardwareCred = await registerHardwareKey(user);
@@ -99,7 +98,17 @@ export function UserDashboard() {
       clearInterval(interval);
       setIsBinding(false);
       setBindingTicketId(null);
-      alert(err.response?.data?.detail || "Device binding failed.");
+      const targetTicket = tickets.find(t => t.id === ticketId);
+      setNoticeModal({
+        variant: "error",
+        icon: "⚠️",
+        title: "Device Binding Interrupted",
+        subtitle: "Hardware Registration Error",
+        eventTitle: targetTicket?.event?.title,
+        message: err.response?.data?.detail || "Could not complete biometric or hardware key registration. Please ensure your browser supports WebAuthn / Passkeys and try again.",
+        tags: ["WebAuthn Required", "Biometric / Hardware Passkey"],
+        actionLabel: "Dismiss"
+      });
     }
   };
 
@@ -128,7 +137,17 @@ export function UserDashboard() {
       setShowCarousel(true);
     } catch (err) {
       console.error(`Failed to generate QR for ticket ${ticket.id}`, err);
-      alert(`Hardware verification failed. Make sure you are using the correct device bound to this ticket.`);
+      setNoticeModal({
+        variant: "error",
+        icon: "🛡️",
+        title: "Hardware Signature Mismatch",
+        subtitle: "Anti-Tamper Protocol Triggered",
+        eventTitle: ticket.event?.title,
+        message: "The cryptographic signature presented does not match the device registered to this ticket. Please verify you are using the exact physical device or passkey bound to this pass.",
+        details: "If you have changed devices, please request authorized transfer or agent clearance.",
+        tags: ["Cryptographic Mismatch", "Anti-Tamper Active"],
+        actionLabel: "Close"
+      });
     }
   }, [selectedTicketForQR]);
 
@@ -463,7 +482,28 @@ export function UserDashboard() {
                         <Button 
                           variant={isEventDay(t.event.date) ? "emerald" : "ghost"} 
                           style={{ fontSize: 9, opacity: isEventDay(t.event.date) ? 1 : 0.6 }} 
-                          onClick={() => isEventDay(t.event.date) ? setSelectedTicketForQR(t) : alert("Protocol Locked: This ticket can only be activated on the day of the event.")}
+                          onClick={() => {
+                            if (isEventDay(t.event.date)) {
+                              setSelectedTicketForQR(t);
+                            } else {
+                              const formattedDate = t.event?.date 
+                                ? parseUTCDate(t.event.date).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' })
+                                : 'Event Day';
+                              setNoticeModal({
+                                variant: "lock",
+                                icon: "🔒",
+                                title: "Protocol Pass Locked",
+                                subtitle: "Anti-Scalping & Hardware Protection",
+                                eventTitle: t.event?.title || "Event Pass",
+                                eventDate: formattedDate,
+                                eventVenue: t.event?.venue || "Verified Venue",
+                                message: "This pass is cryptographically bound to your device. To ensure total fraud prevention and eliminate secondary scalping, your dynamic QR entry pass will activate automatically on the day of the event.",
+                                details: "Once unlocked, the dynamic QR pass will refresh continuously every 15 seconds to prevent screenshots and unauthorized transfers.",
+                                tags: ["Hardware Key Bound", "Zero-Fraud Protocol", "Live Activation on Event Day"],
+                                actionLabel: "Understood"
+                              });
+                            }
+                          }}
                         >
                           {isEventDay(t.event.date) ? "View Entry Pass" : "Locked Until Event"}
                         </Button>
@@ -490,6 +530,135 @@ export function UserDashboard() {
           )}
         </div>
       </div>
+
+      {/* Dynamic Protocol Notice Modal */}
+      {noticeModal && (
+        <div style={{
+          position: "fixed", inset: 0, zIndex: 1100,
+          background: "rgba(0,0,0,0.85)", backdropFilter: "blur(16px)",
+          display: "flex", alignItems: "center", justifyContent: "center", padding: 20
+        }}>
+          <div style={{
+            ...CSS.glassPanel,
+            maxWidth: 480,
+            width: "100%",
+            padding: "28px 24px",
+            textAlign: "center",
+            display: "flex",
+            flexDirection: "column",
+            gap: 20,
+            background: noticeModal.variant === "error"
+              ? "linear-gradient(135deg, rgba(239, 68, 68, 0.1) 0%, rgba(10, 10, 10, 0.95) 100%)"
+              : "linear-gradient(135deg, rgba(16, 185, 129, 0.1) 0%, rgba(10, 10, 10, 0.95) 100%)",
+            border: `1px solid ${noticeModal.variant === "error" ? "rgba(239, 68, 68, 0.4)" : `${THEME.emerald}66`}`,
+            boxShadow: "0 25px 50px -12px rgba(0, 0, 0, 0.7)"
+          }}>
+            {/* Header with Site Name */}
+            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", borderBottom: `1px solid ${THEME.glassBorder}`, paddingBottom: 12 }}>
+              <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
+                <div style={{ 
+                  width: 24, height: 24, borderRadius: 6, 
+                  background: THEME.emerald, 
+                  display: "flex", alignItems: "center", justifyContent: "center",
+                  fontSize: 12, fontWeight: 900, color: "#fff"
+                }}>K</div>
+                <span style={{ fontSize: 12, fontWeight: 800, letterSpacing: "0.08em", color: THEME.textPrimary }}>
+                  KIAMA <span style={{ color: THEME.emerald }}>TICKETING PROTOCOL</span>
+                </span>
+              </div>
+              <button 
+                onClick={() => setNoticeModal(null)} 
+                style={{ 
+                  background: "transparent", 
+                  border: "none", 
+                  color: THEME.textMuted, 
+                  cursor: "pointer", 
+                  fontSize: 16,
+                  padding: "4px 8px"
+                }}
+              >
+                ✕
+              </button>
+            </div>
+
+            {/* Icon & Title */}
+            <div>
+              <div style={{ fontSize: 32, marginBottom: 8 }}>{noticeModal.icon || "🔒"}</div>
+              <div style={{ fontSize: 20, fontWeight: 800, color: THEME.textPrimary, ...CSS.display }}>
+                {noticeModal.title}
+              </div>
+              {noticeModal.subtitle && (
+                <div style={{ fontSize: 11, color: noticeModal.variant === "error" ? "#f87171" : THEME.emerald, fontWeight: 700, letterSpacing: "0.1em", textTransform: "uppercase", marginTop: 4 }}>
+                  {noticeModal.subtitle}
+                </div>
+              )}
+            </div>
+
+            {/* Dynamic Event Context Card (if present) */}
+            {noticeModal.eventTitle && (
+              <div style={{
+                background: "rgba(255, 255, 255, 0.03)",
+                border: `1px solid ${THEME.glassBorder}`,
+                borderRadius: 10,
+                padding: "12px 16px",
+                textAlign: "left"
+              }}>
+                <div style={{ fontSize: 14, fontWeight: 700, color: THEME.textPrimary }}>
+                  {noticeModal.eventTitle}
+                </div>
+                {(noticeModal.eventDate || noticeModal.eventVenue) && (
+                  <div style={{ fontSize: 11, color: THEME.textSecondary, marginTop: 4, display: "flex", flexDirection: "column", gap: 2 }}>
+                    {noticeModal.eventDate && <div>📅 Scheduled: <span style={{ color: THEME.textPrimary, fontWeight: 600 }}>{noticeModal.eventDate}</span></div>}
+                    {noticeModal.eventVenue && <div>📍 Venue: {noticeModal.eventVenue}</div>}
+                  </div>
+                )}
+              </div>
+            )}
+
+            {/* Explanatory Message */}
+            <div style={{ fontSize: 13, color: THEME.textSecondary, lineHeight: 1.6, textAlign: "left" }}>
+              {noticeModal.message}
+            </div>
+
+            {noticeModal.details && (
+              <div style={{ fontSize: 11, color: THEME.textMuted, lineHeight: 1.5, textAlign: "left", background: "rgba(0,0,0,0.25)", padding: 10, borderRadius: 8 }}>
+                💡 {noticeModal.details}
+              </div>
+            )}
+
+            {/* Dynamic Badges */}
+            {noticeModal.tags?.length > 0 && (
+              <div style={{ display: "flex", flexWrap: "wrap", gap: 6, justifyContent: "center" }}>
+                {noticeModal.tags.map(tag => (
+                  <span key={tag} style={{
+                    fontSize: 10,
+                    padding: "3px 8px",
+                    borderRadius: 6,
+                    background: "rgba(255,255,255,0.05)",
+                    border: `1px solid ${THEME.glassBorder}`,
+                    color: THEME.textMuted,
+                    ...CSS.mono
+                  }}>
+                    {tag}
+                  </span>
+                ))}
+              </div>
+            )}
+
+            {/* Action Button */}
+            <Button 
+              variant="emerald" 
+              onClick={() => {
+                if (noticeModal.onAction) noticeModal.onAction();
+                setNoticeModal(null);
+              }}
+              style={{ width: "100%", padding: "10px", fontSize: 13, fontWeight: 700 }}
+            >
+              {noticeModal.actionLabel || "Understood"}
+            </Button>
+          </div>
+        </div>
+      )}
     </div>
   );
 }
