@@ -13,10 +13,23 @@ from limiter import limiter
 router = APIRouter()
 
 @router.get("/events", response_model=List[EventResponse])
-async def list_events(category: Optional[str] = None, db: AsyncSession = Depends(get_db)):
+async def list_events(
+    category: Optional[str] = None, 
+    include_past: bool = False, 
+    db: AsyncSession = Depends(get_db)
+):
+    from datetime import datetime, timedelta
     query = select(Event).options(selectinload(Event.tiers))
+    
+    # Hide events that have already concluded (older than 12h ago)
+    if not include_past:
+        cutoff = datetime.utcnow() - timedelta(hours=12)
+        query = query.where(Event.date >= cutoff)
+        
     if category:
         query = query.where(Event.category == category)
+        
+    query = query.order_by(Event.date.asc())
     result = await db.execute(query)
     return result.scalars().all()
 
@@ -41,11 +54,18 @@ async def purchase_ticket(
     db: AsyncSession = Depends(get_db),
     current_user: User = Depends(get_current_user)
 ):
+    from datetime import datetime, timedelta
     # Check tier exists
     result = await db.execute(select(TicketTier).where(TicketTier.id == tier_id))
     tier = result.scalar_one_or_none()
     if not tier:
         raise HTTPException(status_code=404, detail="Ticket tier not found")
+    
+    # Check event hasn't already concluded
+    event_res = await db.execute(select(Event).where(Event.id == tier.event_id))
+    event = event_res.scalar_one_or_none()
+    if event and event.date < (datetime.utcnow() - timedelta(hours=12)):
+        raise HTTPException(status_code=400, detail="Cannot purchase tickets for an event that has already concluded.")
     
     # Atomic reservation: increment sold_count ONLY if capacity not exceeded
     stmt = (

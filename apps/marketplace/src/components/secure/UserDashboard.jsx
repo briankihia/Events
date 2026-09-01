@@ -254,15 +254,52 @@ export function UserDashboard() {
       </div>
 
       {/* Next Event Countdown */}
-      {tickets.length > 0 && (() => {
-        // Filter out tickets that are already used or transferred
-        const activeTickets = tickets.filter(t => t.status !== 'used' && t.status !== 'transferred' && t.status !== 'CHECKED_IN' && t.event);
-        if (activeTickets.length === 0) return null;
+      {(() => {
+        const liveWindowMs = 12 * 60 * 60 * 1000;
+        // Only consider tickets for events that are in the future or currently live today
+        const activeUpcomingTickets = tickets.filter(t => 
+          t.status !== 'used' && 
+          t.status !== 'transferred' && 
+          t.status !== 'CHECKED_IN' && 
+          t.event && 
+          parseUTCDate(t.event.date) >= (now - liveWindowMs)
+        );
 
-        const sorted = [...activeTickets].sort((a, b) => parseUTCDate(a.event?.date) - parseUTCDate(b.event?.date));
-        const upcomingTicket = sorted.find(t => parseUTCDate(t.event?.date) > now);
-        const nextTicket = upcomingTicket || sorted[sorted.length - 1];
-        if (!nextTicket || !nextTicket.event) return null;
+        if (activeUpcomingTickets.length === 0) {
+          return (
+            <div style={{
+              ...CSS.glassPanel,
+              padding: "20px 24px",
+              display: "flex",
+              justifyContent: "space-between",
+              alignItems: "center",
+              background: "linear-gradient(135deg, rgba(255, 255, 255, 0.03) 0%, rgba(10, 10, 10, 0.4) 100%)",
+              border: `1px solid ${THEME.glassBorder}`,
+              flexWrap: "wrap",
+              gap: 16
+            }}>
+              <div>
+                <div style={{ fontSize: 11, color: THEME.textMuted, fontWeight: 700, letterSpacing: "0.1em", textTransform: "uppercase" }}>
+                  Protocol Activation
+                </div>
+                <div style={{ fontSize: 16, fontWeight: 700, color: THEME.textPrimary, marginTop: 4 }}>
+                  No Upcoming Activations Scheduled
+                </div>
+                <div style={{ fontSize: 12, color: THEME.textSecondary, marginTop: 2 }}>
+                  You have no pending activations. Explore live events on the Marketplace.
+                </div>
+              </div>
+              <a href="/marketplace" style={{ textDecoration: "none" }}>
+                <Button variant="emerald" style={{ fontSize: 12, padding: "8px 16px" }}>
+                  Browse Marketplace
+                </Button>
+              </a>
+            </div>
+          );
+        }
+
+        const sorted = [...activeUpcomingTickets].sort((a, b) => parseUTCDate(a.event.date) - parseUTCDate(b.event.date));
+        const nextTicket = sorted[0];
 
         const eventDate = parseUTCDate(nextTicket.event.date);
         const diff = eventDate - now;
@@ -390,48 +427,61 @@ export function UserDashboard() {
       <div>
         <SectionLabel>All Tickets</SectionLabel>
         <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
-          {tickets.map((t, i) => (
-            <div key={t.id} className="ticket-row" style={{ ...CSS.glassPanel, opacity: t.status === "pending_verification" ? 0.7 : 1 }}>
-              <div className="ticket-header" style={{ flex: 1 }}>
-                <div style={{
-                  width: 32, height: 32, borderRadius: 8,
-                  background: t.status === "bound" ? THEME.emeraldBg : t.status === "pending_verification" ? "rgba(96, 165, 250, 0.1)" : THEME.goldBg,
-                  border: `1px solid ${t.status === "bound" ? THEME.emeraldBorder : t.status === "pending_verification" ? "rgba(96, 165, 250, 0.2)" : THEME.goldBorder}`,
-                  display: "flex", alignItems: "center", justifyContent: "center", fontSize: 12, fontWeight: 700, color: t.status === "bound" ? THEME.emerald : t.status === "pending_verification" ? "#60a5fa" : THEME.gold, ...CSS.mono
-                }}>
-                  {i + 1}
+          {tickets.map((t, i) => {
+            const isPastEvent = t.event?.date && parseUTCDate(t.event.date) < (now - (12 * 60 * 60 * 1000));
+            return (
+              <div key={t.id} className="ticket-row" style={{ ...CSS.glassPanel, opacity: isPastEvent ? 0.5 : (t.status === "pending_verification" ? 0.7 : 1) }}>
+                <div className="ticket-header" style={{ flex: 1 }}>
+                  <div style={{
+                    width: 32, height: 32, borderRadius: 8,
+                    background: isPastEvent ? "rgba(255,255,255,0.05)" : (t.status === "bound" ? THEME.emeraldBg : t.status === "pending_verification" ? "rgba(96, 165, 250, 0.1)" : THEME.goldBg),
+                    border: `1px solid ${isPastEvent ? "rgba(255,255,255,0.1)" : (t.status === "bound" ? THEME.emeraldBorder : t.status === "pending_verification" ? "rgba(96, 165, 250, 0.2)" : THEME.goldBorder)}`,
+                    display: "flex", alignItems: "center", justifyContent: "center", fontSize: 12, fontWeight: 700, 
+                    color: isPastEvent ? THEME.textMuted : (t.status === "bound" ? THEME.emerald : t.status === "pending_verification" ? "#60a5fa" : THEME.gold), 
+                    ...CSS.mono
+                  }}>
+                    {i + 1}
+                  </div>
+                  <div className="ticket-info">
+                    <div style={{ fontSize: 13, color: THEME.textPrimary, fontWeight: 600 }}>{t.event?.title || "Event Ticket"}</div>
+                    <div style={{ fontSize: 10, color: THEME.textMuted, ...CSS.mono }}>
+                      TKT-NX-{t.id} · {isPastEvent ? "Event Concluded" : t.status.replace("_", " ")}
+                    </div>
+                  </div>
+                  <Badge variant={isPastEvent ? "muted" : (statusConfig[t.status]?.variant || "warning")}>
+                    {isPastEvent ? "Expired" : (statusConfig[t.status]?.label || t.status)}
+                  </Badge>
                 </div>
-                <div className="ticket-info">
-                  <div style={{ fontSize: 13, color: THEME.textPrimary, fontWeight: 600 }}>{t.event?.title || "Event Ticket"}</div>
-                  <div style={{ fontSize: 10, color: THEME.textMuted, ...CSS.mono }}>TKT-NX-{t.id} · {t.status.replace("_", " ")}</div>
+                
+                <div className="ticket-actions">
+                  {isPastEvent ? (
+                    <span style={{ fontSize: 10, color: THEME.textMuted, padding: "6px 12px", ...CSS.mono }}>Concluded</span>
+                  ) : (
+                    <>
+                      {t.status === "bound" && (
+                        <Button 
+                          variant={isEventDay(t.event.date) ? "emerald" : "ghost"} 
+                          style={{ fontSize: 9, opacity: isEventDay(t.event.date) ? 1 : 0.6 }} 
+                          onClick={() => isEventDay(t.event.date) ? setSelectedTicketForQR(t) : alert("Protocol Locked: This ticket can only be activated on the day of the event.")}
+                        >
+                          {isEventDay(t.event.date) ? "View Entry Pass" : "Locked Until Event"}
+                        </Button>
+                      )}
+                      {t.status === "unassigned" && (
+                        <Button variant="ghost" style={{ fontSize: 9 }} onClick={() => handleBindTicket(t.id)}>Bind Device</Button>
+                      )}
+                      {(t.status === "unassigned" || t.status === "bound") && (
+                        <Button variant="ghost" style={{ fontSize: 9 }} onClick={() => setTransferTicket(t)}>Transfer</Button>
+                      )}
+                      {t.status === "pending_verification" && (
+                        <span style={{ fontSize: 9, color: THEME.textMuted, fontStyle: "italic", padding: "4px 8px" }}>Agent Reviewing...</span>
+                      )}
+                    </>
+                  )}
                 </div>
-                <Badge variant={statusConfig[t.status]?.variant || "warning"}>
-                  {statusConfig[t.status]?.label || t.status}
-                </Badge>
               </div>
-              
-              <div className="ticket-actions">
-                {t.status === "bound" && (
-                  <Button 
-                    variant={isEventDay(t.event.date) ? "emerald" : "ghost"} 
-                    style={{ fontSize: 9, opacity: isEventDay(t.event.date) ? 1 : 0.6 }} 
-                    onClick={() => isEventDay(t.event.date) ? setSelectedTicketForQR(t) : alert("Protocol Locked: This ticket can only be activated on the day of the event.")}
-                  >
-                    {isEventDay(t.event.date) ? "View Entry Pass" : "Locked Until Event"}
-                  </Button>
-                )}
-                {t.status === "unassigned" && (
-                  <Button variant="ghost" style={{ fontSize: 9 }} onClick={() => handleBindTicket(t.id)}>Bind Device</Button>
-                )}
-                {(t.status === "unassigned" || t.status === "bound") && (
-                  <Button variant="ghost" style={{ fontSize: 9 }} onClick={() => setTransferTicket(t)}>Transfer</Button>
-                )}
-                {t.status === "pending_verification" && (
-                  <span style={{ fontSize: 9, color: THEME.textMuted, fontStyle: "italic", padding: "4px 8px" }}>Agent Reviewing...</span>
-                )}
-              </div>
-            </div>
-          ))}
+            );
+          })}
           {tickets.length === 0 && (
             <div style={{ padding: 40, textAlign: "center", color: THEME.textMuted, background: THEME.glass, borderRadius: 12 }}>
               No tickets found. Visit the Marketplace to purchase some.
