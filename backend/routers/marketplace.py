@@ -1,6 +1,6 @@
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, Request
 from sqlalchemy.ext.asyncio import AsyncSession
-from sqlalchemy import select
+from sqlalchemy import select, update
 from sqlalchemy.orm import selectinload
 from typing import List, Optional
 import asyncio
@@ -8,6 +8,7 @@ from database import get_db
 from models import Event, TicketTier, Ticket, User, TicketStatus
 from schemas import EventResponse, TicketResponse, TicketPurchaseRequest
 from routers.auth import get_current_user
+from limiter import limiter
 
 router = APIRouter()
 
@@ -32,24 +33,32 @@ async def get_event(event_id: int, db: AsyncSession = Depends(get_db)):
     return event
 
 @router.post("/purchase/{tier_id}", response_model=TicketResponse)
+@limiter.limit("10/minute")
 async def purchase_ticket(
+    request: Request,
     tier_id: int, 
     purchase_data: TicketPurchaseRequest,
     db: AsyncSession = Depends(get_db),
     current_user: User = Depends(get_current_user)
 ):
-    # Check tier availability
+    # Check tier exists
     result = await db.execute(select(TicketTier).where(TicketTier.id == tier_id))
     tier = result.scalar_one_or_none()
     if not tier:
         raise HTTPException(status_code=404, detail="Ticket tier not found")
     
-    if tier.sold_count >= tier.capacity:
+    # Atomic reservation: increment sold_count ONLY if capacity not exceeded
+    stmt = (
+        update(TicketTier)
+        .where(TicketTier.id == tier_id, TicketTier.sold_count < TicketTier.capacity)
+        .values(sold_count=TicketTier.sold_count + 1)
+    )
+    update_res = await db.execute(stmt)
+    if update_res.rowcount == 0:
         raise HTTPException(status_code=400, detail="Ticket tier sold out")
     
-    # Simulate M-Pesa Lipa na Mpesa Processing
-    # In a real app, we'd trigger the STK push here and wait for callback
-    await asyncio.sleep(2.0) 
+    # Simulate payment processing (e.g. M-Pesa STK push callback)
+    await asyncio.sleep(0.5) 
     
     # Create ticket
     new_ticket = Ticket(
@@ -58,9 +67,6 @@ async def purchase_ticket(
         owner_id=current_user.id,
         status=TicketStatus.UNASSIGNED
     )
-    
-    # Update sold count
-    tier.sold_count += 1
     
     db.add(new_ticket)
     await db.flush()  # Populate new_ticket.id

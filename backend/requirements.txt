@@ -17,3 +17,4 @@ uvloop
 aiosqlite
 qrcode
 pillow
+slowapi

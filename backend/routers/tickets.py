@@ -1,5 +1,5 @@
 import os
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, Request
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy import select
 from sqlalchemy.orm import selectinload
@@ -13,6 +13,7 @@ from models import Ticket, User, TicketStatus, UserRole, Event
 from schemas import TicketResponse, TicketBind, TicketTransfer, TicketVerify
 from routers.auth import get_current_user
 from utils.crypto import sign_ecdsa_signature
+from limiter import limiter
 import json
 import time
 
@@ -31,7 +32,9 @@ async def get_my_tickets(
     return result.scalars().all()
 
 @router.post("/{ticket_id}/bind", response_model=TicketResponse)
+@limiter.limit("10/minute")
 async def bind_ticket(
+    request: Request,
     ticket_id: int,
     bind_data: TicketBind,
     db: AsyncSession = Depends(get_db),
@@ -83,7 +86,9 @@ async def bind_ticket(
     return ticket
 
 @router.get("/{ticket_id}/challenge")
+@limiter.limit("30/minute")
 async def get_qr_challenge(
+    request: Request,
     ticket_id: int,
     db: AsyncSession = Depends(get_db),
     current_user: User = Depends(get_current_user)
@@ -102,7 +107,9 @@ async def get_qr_challenge(
     return {"challenge": challenge}
 
 @router.post("/{ticket_id}/generate-qr")
+@limiter.limit("20/minute")
 async def generate_qr(
+    request: Request,
     ticket_id: int,
     verify_data: TicketVerify,
     db: AsyncSession = Depends(get_db),
@@ -175,7 +182,9 @@ from models import Ticket, User, TicketStatus, UserRole, Event, KYCRequest
 # ...
 
 @router.post("/{ticket_id}/transfer")
+@limiter.limit("10/minute")
 async def transfer_ticket(
+    request: Request,
     ticket_id: int,
     transfer_data: TicketTransfer,
     db: AsyncSession = Depends(get_db),

@@ -1,4 +1,4 @@
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, Depends, HTTPException, status, Request
 from fastapi.security import OAuth2PasswordBearer, OAuth2PasswordRequestForm
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy import select
@@ -12,6 +12,7 @@ import pyotp
 import qrcode
 import io
 import base64
+from limiter import limiter
 
 
 from database import get_db
@@ -83,7 +84,8 @@ async def get_current_user(token: str = Depends(oauth2_scheme), db: AsyncSession
 
 
 @router.post("/register", response_model=UserResponse)
-async def register(user_in: UserCreate, db: AsyncSession = Depends(get_db)):
+@limiter.limit("5/minute")
+async def register(request: Request, user_in: UserCreate, db: AsyncSession = Depends(get_db)):
     # Check if user exists
     result = await db.execute(select(User).where(User.email == user_in.email))
     if result.scalar_one_or_none():
@@ -102,7 +104,8 @@ async def register(user_in: UserCreate, db: AsyncSession = Depends(get_db)):
     return new_user
 
 @router.post("/login", response_model=Token)
-async def login(form_data: OAuth2PasswordRequestForm = Depends(), db: AsyncSession = Depends(get_db)):
+@limiter.limit("5/minute")
+async def login(request: Request, form_data: OAuth2PasswordRequestForm = Depends(), db: AsyncSession = Depends(get_db)):
     result = await db.execute(select(User).where(User.email == form_data.username))
     user = result.scalar_one_or_none()
     if not user:
@@ -121,7 +124,8 @@ async def get_me(current_user: User = Depends(get_current_user)):
     return current_user
 
 @router.post("/mfa/setup")
-async def setup_mfa(current_user: User = Depends(get_current_user), db: AsyncSession = Depends(get_db)):
+@limiter.limit("10/minute")
+async def setup_mfa(request: Request, current_user: User = Depends(get_current_user), db: AsyncSession = Depends(get_db)):
     if not current_user.mfa_secret:
         current_user.mfa_secret = pyotp.random_base32()
         await db.commit()
@@ -138,12 +142,13 @@ async def setup_mfa(current_user: User = Depends(get_current_user), db: AsyncSes
     return {"secret": current_user.mfa_secret, "qr_code": f"data:image/png;base64,{img_str}"}
 
 @router.post("/mfa/verify", response_model=Token)
-async def verify_mfa(request: MFAVerifyRequest, current_user: User = Depends(get_current_user)):
+@limiter.limit("5/minute")
+async def verify_mfa(request: Request, mfa_data: MFAVerifyRequest, current_user: User = Depends(get_current_user)):
     if not current_user.mfa_secret:
         raise HTTPException(status_code=400, detail="MFA not set up")
     
     totp = pyotp.TOTP(current_user.mfa_secret)
-    if totp.verify(request.code):
+    if totp.verify(mfa_data.code):
 
         # Return a new token with mfa_verified = True
         role_value = current_user.role.value if hasattr(current_user.role, 'value') else str(current_user.role)
