@@ -44,7 +44,7 @@ app.add_middleware(SecurityHeadersMiddleware)
 CORS_ORIGINS = [
     origin.strip() for origin in os.getenv(
         "CORS_ORIGINS", 
-        "http://localhost:5173,http://localhost:5174,https://ticketing-q5nf.vercel.app,https://ticketing-frontend.vercel.app"
+        "http://localhost:5173,http://localhost:5174,http://localhost:5175,https://ticketing-q5nf.vercel.app,https://ticketing-frontend.vercel.app"
     ).split(",")
 ]
 
