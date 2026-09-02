@@ -14,14 +14,14 @@ router = APIRouter()
 async def check_agent(user: User = Depends(get_current_user)):
     if user.role not in [UserRole.AGENT, UserRole.ADMIN]:
         raise HTTPException(status_code=403, detail="Agent or Admin clearance required")
-    if not getattr(user, "mfa_verified", False):
+    if user.mfa_secret and not getattr(user, "mfa_verified", False):
         raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="MFA verification required")
     return user
 
 async def check_admin(user: User = Depends(get_current_user)):
     if user.role != UserRole.ADMIN:
         raise HTTPException(status_code=403, detail="Super-Admin clearance required")
-    if not getattr(user, "mfa_verified", False):
+    if user.mfa_secret and not getattr(user, "mfa_verified", False):
         raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="MFA verification required")
     return user
 
