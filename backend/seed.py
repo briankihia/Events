@@ -46,6 +46,7 @@ async def seed_data():
                 await db.flush()
             return user
 
+        admin = await get_or_create_user("admin@example.com", "Super Admin", UserRole.ADMIN, True)
         organizer = await get_or_create_user("organizer@example.com", "Alice Organizer", UserRole.ORGANIZER, True)
         buyer = await get_or_create_user("buyer@example.com", "Brian Buyer", UserRole.BUYER)
         agent = await get_or_create_user("agent@example.com", "Charlie Agent", UserRole.AGENT)

@@ -5,6 +5,7 @@ import enum
 from database import Base
 
 class UserRole(str, enum.Enum):
+    ADMIN = "admin"
     ORGANIZER = "organizer"
     BUYER = "buyer"
     AGENT = "agent"

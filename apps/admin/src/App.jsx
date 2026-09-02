@@ -1,6 +1,8 @@
 import { useState, useEffect } from "react";
 import { THEME, CSS, Divider, Button, AuthProvider, useAuth } from "@kiama/shared";
 import { AgentDashboard } from "./components/secure/AgentDashboard";
+import { PlatformOverview } from "./components/secure/PlatformOverview";
+import { OrganizerManager } from "./components/secure/OrganizerManager";
 import { CommandPalette } from "./components/secure/CommandPalette";
 import { AuthModal } from "./components/auth/AuthModal";
 import { LogOut } from "lucide-react";
@@ -8,13 +10,18 @@ import { LogOut } from "lucide-react";
 
 
 function AppContent() {
-  const [activeView, setActiveView] = useState("agent");
+  const { user, logout, loading } = useAuth();
+  const [activeView, setActiveView] = useState("overview");
   const [cmdOpen, setCmdOpen] = useState(false);
   const [authModalOpen, setAuthModalOpen] = useState(false);
-  
-  const { user, logout, loading } = useAuth();
 
-
+  useEffect(() => {
+    if (user?.role === "agent") {
+      setActiveView("agent");
+    } else if (user?.role === "admin") {
+      setActiveView(prev => (prev === "agent" ? "overview" : prev));
+    }
+  }, [user]);
 
   useEffect(() => {
     const handler = (e) => {
@@ -31,9 +38,10 @@ function AppContent() {
   }, []);
 
   const navItems = [
-    { id: "agent", label: "Agent Ops", icon: "🛡️", roles: ["agent"] },
+    { id: "overview", label: "Platform Overview", icon: "🌐", roles: ["admin"] },
+    { id: "organizers", label: "Organizers", icon: "🏢", roles: ["admin"] },
+    { id: "agent", label: "Security Terminal", icon: "🛡️", roles: ["admin", "agent"] },
   ];
-
 
   const filteredNav = navItems.filter(item => 
     user && item.roles.includes(user.role)
@@ -111,10 +119,8 @@ function AppContent() {
               fontSize: 18, fontWeight: 900, color: "#fff"
             }}>N</div>
             <span className="nav-logo-text" style={{ fontSize: 18, fontWeight: 800, letterSpacing: "-0.03em" }}>
-              KIAMA<span style={{ color: THEME.emerald }}>ADMIN</span>
+              KIAMA<span style={{ color: THEME.emerald }}>{user?.role === "admin" ? "ADMIN" : "PROTOCOL"}</span>
             </span>
-
-
           </div>
 
           <div className="nav-items" style={{ display: "flex", gap: 4 }}>
@@ -218,30 +224,63 @@ function AppContent() {
       <main className="main-content" style={{ 
         maxWidth: 1200, 
         margin: "0 auto", 
-        padding: "40px 24px",
+        padding: "clamp(20px, 4vw, 40px) clamp(12px, 3vw, 24px)",
         minHeight: "calc(100vh - 64px)"
       }}>
-        {activeView === "agent" && user?.role === "agent" && (
-          <div style={{ maxWidth: 720, margin: "0 auto" }}>
-            <AgentDashboard />
-          </div>
+        {user && (user.role === "admin" || user.role === "agent") && (
+          <>
+            {activeView === "overview" && user.role === "admin" && (
+              <PlatformOverview onNavigate={setActiveView} />
+            )}
+            {activeView === "organizers" && user.role === "admin" && (
+              <OrganizerManager />
+            )}
+            {activeView === "agent" && (
+              <div style={{ maxWidth: 760, margin: "0 auto" }}>
+                <AgentDashboard />
+              </div>
+            )}
+          </>
         )}
-        {user && user.role !== "agent" && (
-          <div style={{ textAlign: "center", padding: 100 }}>
+
+        {user && user.role !== "admin" && user.role !== "agent" && (
+          <div style={{ textAlign: "center", padding: "80px 20px" }}>
             <div style={{ fontSize: 40, marginBottom: 20 }}>🚫</div>
             <h2 style={{ marginBottom: 10 }}>Unauthorized Access</h2>
-            <p style={{ color: THEME.textSecondary, marginBottom: 24 }}>This terminal is restricted to KIAMA Field Agents only.</p>
+            <p style={{ color: THEME.textSecondary, marginBottom: 24 }}>This terminal is restricted to authorized personnel only.</p>
             <Button variant="ghost" onClick={logout}>Sign Out</Button>
           </div>
         )}
+
         {!user && !loading && (
-          <div style={{ textAlign: "center", padding: 100 }}>
-            <h2 style={{ marginBottom: 20 }}>Secure Agent Access Only</h2>
+          <div style={{ textAlign: "center", padding: "80px 20px" }}>
+            <div style={{ 
+              width: 56, height: 56, borderRadius: 16, 
+              background: THEME.glass, border: `1px solid ${THEME.glassBorder}`,
+              display: "flex", alignItems: "center", justifyContent: "center",
+              fontSize: 24, margin: "0 auto 20px"
+            }}>
+              🛡️
+            </div>
+            <h2 style={{ marginBottom: 12, fontSize: 24, fontWeight: 800 }}>KIAMA Operations Terminal</h2>
+            <p style={{ color: THEME.textSecondary, marginBottom: 24, maxWidth: 420, margin: "0 auto 24px", fontSize: 13, lineHeight: 1.6 }}>
+              Authorized verification gateway for event security, hardware verification, and gate personnel.
+            </p>
             <button 
               onClick={() => setAuthModalOpen(true)}
-              style={{ padding: "12px 24px", background: THEME.emerald, color: "#fff", border: "none", borderRadius: 8, cursor: "pointer", fontWeight: 700 }}
+              style={{ 
+                padding: "12px 28px", 
+                background: THEME.emerald, 
+                color: "#fff", 
+                border: "none", 
+                borderRadius: 10, 
+                cursor: "pointer", 
+                fontWeight: 700,
+                fontSize: 13,
+                fontFamily: "'Syne', sans-serif"
+              }}
             >
-              Sign In to Admin
+              Sign In to Terminal
             </button>
           </div>
         )}

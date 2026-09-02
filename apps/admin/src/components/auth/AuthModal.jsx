@@ -94,7 +94,7 @@ export function AuthModal({ isOpen, onClose }) {
               {isLogin ? "Welcome Back" : "Join Protocol"}
             </h2>
             <p style={{ fontSize: 14, color: THEME.textSecondary }}>
-              {isLogin ? "Secure biometric-enabled access." : "Create your hardware-bound identity."}
+              {isLogin ? "Sign in to access your authorized session." : "Create your hardware-bound identity."}
             </p>
           </div>
 
