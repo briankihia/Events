@@ -5,12 +5,13 @@ import { PlatformOverview } from "./components/secure/PlatformOverview";
 import { OrganizerManager } from "./components/secure/OrganizerManager";
 import { CommandPalette } from "./components/secure/CommandPalette";
 import { AuthModal } from "./components/auth/AuthModal";
+import { MFAChallenge } from "./components/auth/MFAChallenge";
 import { LogOut } from "lucide-react";
 
 
 
 function AppContent() {
-  const { user, logout, loading } = useAuth();
+  const { user, logout, loading, mfaVerify } = useAuth();
   const [activeView, setActiveView] = useState("overview");
   const [cmdOpen, setCmdOpen] = useState(false);
   const [authModalOpen, setAuthModalOpen] = useState(false);
@@ -228,19 +229,25 @@ function AppContent() {
         minHeight: "calc(100vh - 64px)"
       }}>
         {user && (user.role === "admin" || user.role === "agent") && (
-          <>
-            {activeView === "overview" && user.role === "admin" && (
-              <PlatformOverview onNavigate={setActiveView} />
-            )}
-            {activeView === "organizers" && user.role === "admin" && (
-              <OrganizerManager />
-            )}
-            {activeView === "agent" && (
-              <div style={{ maxWidth: 760, margin: "0 auto" }}>
-                <AgentDashboard />
-              </div>
-            )}
-          </>
+          user.mfa_secret && !user.mfa_verified ? (
+            <div style={{ display: "flex", justifyContent: "center", padding: "40px 20px" }}>
+              <MFAChallenge onVerify={mfaVerify} onCancel={logout} />
+            </div>
+          ) : (
+            <>
+              {activeView === "overview" && user.role === "admin" && (
+                <PlatformOverview onNavigate={setActiveView} />
+              )}
+              {activeView === "organizers" && user.role === "admin" && (
+                <OrganizerManager />
+              )}
+              {activeView === "agent" && (
+                <div style={{ maxWidth: 760, margin: "0 auto" }}>
+                  <AgentDashboard />
+                </div>
+              )}
+            </>
+          )
         )}
 
         {user && user.role !== "admin" && user.role !== "agent" && (
