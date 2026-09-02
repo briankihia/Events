@@ -7,6 +7,7 @@ import { AgentManager } from "./components/secure/AgentManager";
 import { CommandPalette } from "./components/secure/CommandPalette";
 import { AuthModal } from "./components/auth/AuthModal";
 import { MFAChallenge } from "./components/auth/MFAChallenge";
+import { MFASetupModal } from "./components/auth/MFASetupModal";
 import { LogOut } from "lucide-react";
 
 
@@ -16,6 +17,7 @@ function AppContent() {
   const [activeView, setActiveView] = useState("overview");
   const [cmdOpen, setCmdOpen] = useState(false);
   const [authModalOpen, setAuthModalOpen] = useState(false);
+  const [mfaModalOpen, setMfaModalOpen] = useState(false);
 
   useEffect(() => {
     if (user?.role === "agent") {
@@ -98,6 +100,7 @@ function AppContent() {
 
       {cmdOpen && <CommandPalette onClose={() => setCmdOpen(false)} />}
       <AuthModal isOpen={authModalOpen} onClose={() => setAuthModalOpen(false)} />
+      <MFASetupModal isOpen={mfaModalOpen} onClose={() => setMfaModalOpen(false)} />
 
       {/* Navigation Bar */}
       <nav className="nav-container" style={{
@@ -187,8 +190,30 @@ function AppContent() {
 
           {user ? (
             <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
+              <button
+                onClick={() => setMfaModalOpen(true)}
+                title="Configure 2FA Authenticator App"
+                style={{
+                  padding: "6px 10px",
+                  borderRadius: 8,
+                  border: `1px solid ${THEME.emeraldBorder}`,
+                  background: THEME.emeraldBg,
+                  color: THEME.emerald,
+                  fontSize: 11,
+                  fontWeight: 700,
+                  cursor: "pointer",
+                  display: "flex",
+                  alignItems: "center",
+                  gap: 5,
+                  fontFamily: "'Syne', sans-serif"
+                }}
+              >
+                <span>🔐</span>
+                <span className="nav-label">2FA Setup</span>
+              </button>
+
               <div className="nav-label" style={{ textAlign: "right" }}>
-                <div style={{ fontSize: 11, fontWeight: 700, color: THEME.textPrimary }}>{user.full_name.split(' ')[0]}</div>
+                <div style={{ fontSize: 11, fontWeight: 700, color: THEME.textPrimary }}>{user.full_name?.split(' ')[0] || user.email.split('@')[0]}</div>
                 <div style={{ fontSize: 9, color: THEME.emerald, textTransform: "uppercase", fontWeight: 800 }}>{user.role}</div>
               </div>
               <button
