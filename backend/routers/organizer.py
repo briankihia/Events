@@ -20,13 +20,23 @@ async def check_organizer(user: User = Depends(get_current_user)):
         raise HTTPException(status_code=403, detail="Only organizers can access this")
     return user
 
+async def check_verified_organizer(user: User = Depends(get_current_user)):
+    if user.role != UserRole.ORGANIZER:
+        raise HTTPException(status_code=403, detail="Only organizers can access this")
+    if not user.is_verified:
+        raise HTTPException(
+            status_code=403, 
+            detail="Organizer account pending admin approval. You cannot publish events until verified by a platform administrator."
+        )
+    return user
+
 @router.post("/events", response_model=EventResponse)
 @limiter.limit("20/minute")
 async def create_event(
     request: Request,
     event_in: EventCreate, 
     db: AsyncSession = Depends(get_db),
-    current_user: User = Depends(check_organizer)
+    current_user: User = Depends(check_verified_organizer)
 ):
     try:
         new_event = Event(
@@ -152,7 +162,7 @@ async def add_event_staff(
     event_id: int,
     staff_in: StaffAddRequest,
     db: AsyncSession = Depends(get_db),
-    current_user: User = Depends(check_organizer)
+    current_user: User = Depends(check_verified_organizer)
 ):
     # 1. Verify event ownership
     event_res = await db.execute(
