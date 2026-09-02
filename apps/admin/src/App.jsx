@@ -3,6 +3,7 @@ import { THEME, CSS, Divider, Button, AuthProvider, useAuth } from "@kiama/share
 import { AgentDashboard } from "./components/secure/AgentDashboard";
 import { PlatformOverview } from "./components/secure/PlatformOverview";
 import { OrganizerManager } from "./components/secure/OrganizerManager";
+import { AgentManager } from "./components/secure/AgentManager";
 import { CommandPalette } from "./components/secure/CommandPalette";
 import { AuthModal } from "./components/auth/AuthModal";
 import { MFAChallenge } from "./components/auth/MFAChallenge";
@@ -41,7 +42,8 @@ function AppContent() {
   const navItems = [
     { id: "overview", label: "Platform Overview", icon: "🌐", roles: ["admin"] },
     { id: "organizers", label: "Organizers", icon: "🏢", roles: ["admin"] },
-    { id: "agent", label: "Security Terminal", icon: "🛡️", roles: ["admin", "agent"] },
+    { id: "field-agents", label: "Field Agents", icon: "🛡️", roles: ["admin"] },
+    { id: "agent", label: "Security Terminal", icon: "⚡", roles: ["admin", "agent"] },
   ];
 
   const filteredNav = navItems.filter(item => 
@@ -240,6 +242,9 @@ function AppContent() {
               )}
               {activeView === "organizers" && user.role === "admin" && (
                 <OrganizerManager />
+              )}
+              {activeView === "field-agents" && user.role === "admin" && (
+                <AgentManager />
               )}
               {activeView === "agent" && (
                 <div style={{ maxWidth: 760, margin: "0 auto" }}>

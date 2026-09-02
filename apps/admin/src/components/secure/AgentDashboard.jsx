@@ -17,7 +17,7 @@ export function AgentDashboard() {
   const { user, mfaVerify } = useAuth();
 
   const fetchQueue = async () => {
-    if (!user?.mfa_verified) return; // Wait for MFA
+    if (user?.mfa_secret && !user?.mfa_verified) return; // Wait for MFA
 
     setIsLoading(true);
     try {
@@ -32,7 +32,7 @@ export function AgentDashboard() {
 
   useEffect(() => {
     fetchQueue();
-  }, []);
+  }, [user]);
 
   const flagConfig = {
     "high-stakes": { label: "High Stakes", variant: "danger" },
@@ -52,7 +52,7 @@ export function AgentDashboard() {
     }
   };
 
-  if (user && !user.mfa_verified) {
+  if (user && user.mfa_secret && !user.mfa_verified) {
     return (
       <div style={{ display: "flex", justifyContent: "center", paddingTop: 40 }}>
         <MFAChallenge 

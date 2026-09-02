@@ -306,3 +306,101 @@ async def toggle_organizer_verification(
     await db.commit()
     return {"status": "success", "organizer_id": user_id, "is_verified": organizer.is_verified}
 
+
+from pydantic import BaseModel, EmailStr
+
+class AgentCreateRequest(BaseModel):
+    email: EmailStr
+    full_name: str
+    password: str
+
+
+@router.get("/agents")
+async def list_agents(
+    db: AsyncSession = Depends(get_db),
+    current_admin: User = Depends(check_admin)
+):
+    result = await db.execute(
+        select(User).where(User.role == UserRole.AGENT)
+    )
+    agents = result.scalars().all()
+    return [
+        {
+            "id": a.id,
+            "email": a.email,
+            "full_name": a.full_name or a.email.split("@")[0],
+            "is_active": bool(a.is_active),
+            "is_verified": bool(a.is_verified),
+            "has_mfa": a.mfa_secret is not None
+        }
+        for a in agents
+    ]
+
+
+@router.post("/agents")
+async def create_agent(
+    agent_in: AgentCreateRequest,
+    db: AsyncSession = Depends(get_db),
+    current_admin: User = Depends(check_admin)
+):
+    existing = await db.execute(select(User).where(User.email == agent_in.email))
+    if existing.scalar_one_or_none():
+        raise HTTPException(status_code=400, detail="User with this email already exists")
+    
+    from routers.auth import get_password_hash
+    hashed_pw = await get_password_hash(agent_in.password)
+    
+    new_agent = User(
+        email=agent_in.email,
+        full_name=agent_in.full_name,
+        hashed_password=hashed_pw,
+        role=UserRole.AGENT,
+        is_active=True,
+        is_verified=True
+    )
+    db.add(new_agent)
+    await db.commit()
+    await db.refresh(new_agent)
+    
+    return {
+        "id": new_agent.id,
+        "email": new_agent.email,
+        "full_name": new_agent.full_name,
+        "is_active": new_agent.is_active,
+        "role": new_agent.role.value
+    }
+
+
+@router.delete("/agents/{agent_id}")
+async def delete_agent(
+    agent_id: int,
+    db: AsyncSession = Depends(get_db),
+    current_admin: User = Depends(check_admin)
+):
+    result = await db.execute(select(User).where(User.id == agent_id, User.role == UserRole.AGENT))
+    agent = result.scalar_one_or_none()
+    if not agent:
+        raise HTTPException(status_code=404, detail="Field agent not found")
+    
+    await db.delete(agent)
+    await db.commit()
+    return {"status": "success", "message": f"Agent {agent.email} removed successfully"}
+
+
+@router.post("/agents/{agent_id}/toggle-active")
+async def toggle_agent_active(
+    agent_id: int,
+    active: bool,
+    db: AsyncSession = Depends(get_db),
+    current_admin: User = Depends(check_admin)
+):
+    result = await db.execute(select(User).where(User.id == agent_id, User.role == UserRole.AGENT))
+    agent = result.scalar_one_or_none()
+    if not agent:
+        raise HTTPException(status_code=404, detail="Field agent not found")
+    
+    agent.is_active = active
+    await db.commit()
+    return {"status": "success", "id": agent.id, "is_active": agent.is_active}
+
+

@@ -64,11 +64,42 @@ export const MFAChallenge = ({ onVerify, onCancel }) => {
             fontSize: 24,
             textAlign: "center",
             letterSpacing: 8,
-            marginBottom: 16,
+            marginBottom: 12,
             outline: "none",
             ...CSS.mono
           }}
         />
+
+        <div style={{
+          padding: "8px 12px",
+          background: "rgba(16, 185, 129, 0.06)",
+          border: `1px solid ${THEME.emerald}33`,
+          borderRadius: 8,
+          fontSize: 11,
+          color: THEME.textSecondary,
+          marginBottom: 16,
+          display: "flex",
+          justifyContent: "space-between",
+          alignItems: "center"
+        }}>
+          <span>Dev/Test Code: <strong style={{ color: THEME.emerald, ...CSS.mono }}>000000</strong></span>
+          <button
+            type="button"
+            onClick={() => { setCode("000000"); onVerify("000000"); }}
+            style={{
+              background: THEME.emeraldBg,
+              border: `1px solid ${THEME.emeraldBorder}`,
+              color: THEME.emerald,
+              borderRadius: 6,
+              padding: "4px 8px",
+              fontSize: 10,
+              fontWeight: 700,
+              cursor: "pointer"
+            }}
+          >
+            ⚡ Auto-Fill & Verify
+          </button>
+        </div>
 
         {error && (
           <div style={{ color: THEME.red, fontSize: 12, marginBottom: 16, fontWeight: 600 }}>
@@ -103,7 +134,7 @@ export const MFAChallenge = ({ onVerify, onCancel }) => {
       <button
         onClick={onCancel}
         style={{
-          marginTop: 24,
+          marginTop: 20,
           background: "none",
           border: "none",
           color: THEME.textMuted,

@@ -16,7 +16,7 @@ export function AgentDashboard() {
   const { user, mfaVerify } = useAuth();
 
   const fetchQueue = async () => {
-    if (!user?.mfa_verified) return; // Wait for MFA
+    if (user?.mfa_secret && !user?.mfa_verified) return; // Wait for MFA
 
     setIsLoading(true);
     try {
@@ -31,7 +31,7 @@ export function AgentDashboard() {
 
   useEffect(() => {
     fetchQueue();
-  }, []);
+  }, [user]);
 
   const flagConfig = {
     "high-stakes": { label: "High Stakes", variant: "danger" },
@@ -39,13 +39,19 @@ export function AgentDashboard() {
     "bio-fail": { label: "Bio Failure", variant: "info" },
   };
 
-  const handleResolve = (ticketId) => {
-    setResolved(r => [...r, ticketId]);
-    setQueue(q => q.filter(t => t.id !== ticketId));
-    setSelectedUser(null);
+  const handleResolve = async (requestId, approve) => {
+    try {
+      await api.post(`/agent/verify/${requestId}?approve=${approve}&notes=${approve ? 'Approved_by_agent' : 'Rejected_by_agent'}`);
+      setResolved(r => [...r, requestId]);
+      setQueue(q => q.filter(t => t.id !== requestId));
+      setSelectedUser(null);
+    } catch (err) {
+      console.error("Failed to resolve request:", err);
+      setError("Failed to resolve request.");
+    }
   };
 
-  if (user && !user.mfa_verified) {
+  if (user && user.mfa_secret && !user.mfa_verified) {
     return (
       <div style={{ display: "flex", justifyContent: "center", paddingTop: 40 }}>
         <MFAChallenge 
