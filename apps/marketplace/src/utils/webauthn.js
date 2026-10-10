@@ -46,6 +46,7 @@ export async function registerHardwareKey(user) {
       timeout: 60000,
       attestation: "direct",
       authenticatorSelection: {
+        authenticatorAttachment: "platform", // Pin strictly to this physical device hardware
         residentKey: "preferred",
         userVerification: "required" // Force Fingerprint/FaceID
       }
