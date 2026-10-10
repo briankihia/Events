@@ -4,7 +4,11 @@ import react from '@vitejs/plugin-react-swc'
 // https://vitejs.dev/config/
 export default defineConfig({
   plugins: [react()],
+  esbuild: {
+    drop: ['console', 'debugger'],
+  },
   build: {
+    sourcemap: false,
     rollupOptions: {
       output: {
         manualChunks(id) {
