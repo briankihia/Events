@@ -127,27 +127,25 @@ async def generate_qr(
     
     if ticket.status != TicketStatus.BOUND:
         raise HTTPException(status_code=400, detail="Ticket must be bound to generate QR")
+
+    if not ticket.public_key:
+        raise HTTPException(status_code=400, detail="Ticket has no hardware public key registered")
     
     # --- HARDWARE SIGNATURE VERIFICATION ---
     try:
-        # Standard base64url padding fix
-        def decode_b64(data):
-            padding = '=' * (4 - len(data) % 4)
-            return base64.urlsafe_b64decode(data + padding)
-
-        client_data_bytes = decode_b64(verify_data.client_data_json)
-        client_data = json.loads(client_data_bytes.decode('utf-8'))
-        
-        # Normalize both challenges by stripping padding for comparison
-        def normalize(s):
-            return s.replace('=', '').replace('-', '+').replace('_', '/')
-
-        if normalize(client_data.get("challenge", "")) != normalize(verify_data.challenge):
-             print(f"Challenge mismatch: {client_data.get('challenge')} vs {verify_data.challenge}")
-             raise HTTPException(status_code=403, detail="Challenge mismatch")
-             
+        from utils.crypto import verify_hardware_signature
+        verify_hardware_signature(
+            public_key_str=ticket.public_key,
+            client_data_json_b64=verify_data.client_data_json,
+            authenticator_data_b64=verify_data.authenticator_data,
+            signature_b64=verify_data.signature,
+            expected_challenge=verify_data.challenge
+        )
     except Exception as e:
-        print(f"Auth Error: {str(e)}")
+        import logging
+        logging.getLogger("kiama.security").warning(
+            f"Hardware signature verification failed for ticket {ticket.id}: {str(e)}"
+        )
         raise HTTPException(status_code=403, detail=f"Hardware signature verification failed: {str(e)}")
     
     # Generate signed payload (The Seal)
