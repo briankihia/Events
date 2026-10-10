@@ -20,7 +20,16 @@ logger = logging.getLogger(__name__)
 load_dotenv()
 logger.info("Environment variables loaded.")
 
-app = FastAPI(title="Kiama-Secure API", version="1.0.0")
+is_dev = os.getenv("ENVIRONMENT", "development").lower() not in ["production", "prod"]
+enable_docs = os.getenv("ENABLE_DOCS", "true" if is_dev else "false").lower() == "true"
+
+app = FastAPI(
+    title="Kiama-Secure API", 
+    version="1.0.0",
+    docs_url="/docs" if enable_docs else None,
+    redoc_url="/redoc" if enable_docs else None,
+    openapi_url="/openapi.json" if enable_docs else None,
+)
 
 # Attach Rate Limiter to FastAPI state
 app.state.limiter = limiter

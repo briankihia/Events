@@ -229,16 +229,8 @@ function App() {
         onClose={() => setIsLookupOpen(false)}
         manifest={manifest}
         onSelect={(t) => {
-            // Manual selection simulates scanning the ticket ID
-            // but for real production, it should probably just be a check-in call
-            // We'll treat it as a scan with mock signature for staff convenience
-            doScan({ 
-                ticket_id: t.ticket_id, 
-                user_id: 0, 
-                timestamp: Math.floor(Date.now()/1000), 
-                nonce: 'MANUAL', 
-                signature: 'MANUAL_OVERRIDE' 
-            });
+            setIsLookupOpen(false);
+            triggerFlash('fail', 'HARDWARE SCAN REQUIRED');
         }}
       />
 

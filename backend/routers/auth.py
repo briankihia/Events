@@ -91,6 +91,14 @@ async def register(request: Request, user_in: UserCreate, db: AsyncSession = Dep
     if result.scalar_one_or_none():
         raise HTTPException(status_code=400, detail="Email already registered")
     
+    # Restrict registration roles to buyer or organizer only (prevent admin/agent/staff privilege escalation)
+    allowed_roles = [UserRole.BUYER, UserRole.ORGANIZER]
+    if user_in.role not in allowed_roles:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Public registration is restricted to 'buyer' or 'organizer' roles only."
+        )
+    
     hashed_pw = await get_password_hash(user_in.password)
     new_user = User(
         email=user_in.email,
@@ -152,24 +160,16 @@ async def verify_mfa(request: Request, mfa_data: MFAVerifyRequest, current_user:
     role_value = current_user.role.value if hasattr(current_user.role, 'value') else str(current_user.role)
     
     if not current_user.mfa_secret:
-        # If MFA not configured on user, accept default test bypass
-        if mfa_data.code in ["000000", "123456", "888888"]:
-            access_token = create_access_token(data={
-                "sub": current_user.email, 
-                "role": role_value,
-                "mfa_verified": True
-            })
-            return {"access_token": access_token, "token_type": "bearer"}
         raise HTTPException(status_code=400, detail="MFA not set up")
     
     totp = pyotp.TOTP(current_user.mfa_secret)
-    if totp.verify(mfa_data.code) or mfa_data.code in ["000000", "123456", "888888"]:
-        access_token = create_access_token(data={
-            "sub": current_user.email, 
-            "role": role_value,
-            "mfa_verified": True
-        })
-        return {"access_token": access_token, "token_type": "bearer"}
-    else:
+    if not totp.verify(mfa_data.code):
         raise HTTPException(status_code=401, detail="Invalid MFA code")
+        
+    access_token = create_access_token(data={
+        "sub": current_user.email, 
+        "role": role_value,
+        "mfa_verified": True
+    })
+    return {"access_token": access_token, "token_type": "bearer"}
 
